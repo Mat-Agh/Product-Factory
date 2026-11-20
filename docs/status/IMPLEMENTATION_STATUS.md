@@ -1,8 +1,8 @@
 # Product Factory implementation status
 
 **Status:** Active audit record
-**Last updated:** 2026-11-18
-**Factory revision:** CLI 1.6.0 production release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
+**Last updated:** 2026-11-19
+**Factory revision:** CLI 2.0.0 Product Factory v2 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
 still open. Update it in the same commit as any change to a component or its
@@ -13,35 +13,35 @@ there is recorded evidence that it works.
 
 | Area | State |
 |---|---|
-| Rules, roles, procedure | Rust-backed state transitions verified with fixture artifacts. Live role execution remains open |
+| Rules, roles, procedure | Rust-backed dynamic state transitions verified with modular profile filtering. Dynamic degraded fallbacks, local role memory, living symbol inventory, and non-blocking QA implemented and verified |
 | Mechanical enforcement | Guard hook (`pf guard`, Rust) passes 80/80 (the original 73 match the Python guard on 117 inputs); follows the project branch template and blocks hook bypasses; fails closed without `pf`. Branch protection depends on each product |
-| Distribution and portability | `pf install`, `pf doctor`, `pf mirror bundle` (with restore) and `pf export` verified on scratch setups. No second remote yet |
-| Documentation | All docs under `docs/`, one connected tree. The [Factory Atlas](../atlas/README.md) presents sourced English/Persian and visual views of current contracts and verified state; the [day-to-day guide](../guide/09-day-to-day-usage.md) connects installation, operation and PR review. `pf docs-map --strict` and `pf diagrams check` pass |
-| Tooling | One Rust CLI (`pf`); no Python, bash scripts or `jq`. 31 unit tests and 2 job integration tests, Clippy clean |
+| Distribution and portability | `pf install`, `pf doctor`, `pf mirror bundle` (with restore) and `pf export` verified on scratch setups. Brownfield repo ingestion (`pf scan` / `pf bootstrap`) implemented |
+| Documentation | All docs under `docs/`, one connected tree. Link map at `docs/development/16-documentation-link-map.md` guides agent navigation. `pf docs-map --strict` and `pf diagrams check` pass |
+| Tooling | One Rust CLI (`pf`); no Python, bash scripts or external routers. 42 tests (35 unit + 7 job integration tests), Clippy clean |
 | **Phase 1 exit (roadmap)** | **Open.** Codex reached a verified local gate after terminal-assisted Git preparation. Claude Code delivery and hosted PR acceptance remain open |
 
 ## Components
 
 | Component | Implemented | Verified | Evidence | Remaining |
 |---|---|---|---|---|
-| [COMP-001](../components/COMP-001-coordinator-skill.md) Coordinator skill | yes | mechanical paths | CLI integration verified a standard route with concurrent claims, independent worktrees, review rework, QA, gate and local delivery. A second case verified module-specific Git refs | Run native Claude Code and Codex roles against the v1 criteria |
-| [COMP-002](../components/COMP-002-agent-protocol.md) Agent protocol | yes | partially | Graphify navigation and the local 3D file view were exercised on a real Connect backend graph with 7,742 symbols and 19,656 links; source remains authoritative | Observe agents using symbol locations and documenting changed public contracts in a live lane |
-| [COMP-003](../components/COMP-003-role-agents.md) Role agents | yes | partially | Frontmatter follows the Claude Code subagent format | Observe each role in the pilot; confirm they appear in `/agents` |
-| [COMP-004](../components/COMP-004-guard-hook.md) Guard hook | yes (Rust) | unit + differential | `cargo test`: 73 policy cases; identical decisions and messages to the Python guard on 117 inputs; the exact hook command tested with and without `pf` on PATH (2026-10-19) | Observe it blocking inside a live Claude Code session |
-| [COMP-005](../components/COMP-005-project-descriptor.md) Descriptor | yes (schema v1) | no | — | `/factory init` on a real repo; schema validator (optional) |
-| [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | scratch | Concurrent claims verified under the active-job limit. Unified bilingual command centre serves source issue/PR/artifacts, labelled verdicts, Atlas links and on-demand code-network access; graph watch refreshes all workspace indexes. Concurrent serving prevents large graph transfers from blocking job state. | Observe live model-driven jobs |
-| [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | CLI 1.3.2 preserves the Product repository's authoritative documentation map and Atlas content-hash stamps while importing missing generic knowledge. The documented Hermes flow collects non-secret aliases. The 1.6.0 release enables direct Fable AI and DeepSeek provider verification and synchronized auxiliary model pinning. | Review Client and Front-End chapter conflicts and inherited links |
-| [COMP-008](../components/COMP-008-doctor.md) Doctor | yes (Rust) | yes | Machine, Factory and Connect runs were healthy with CLI 1.6.0; Connect's five modules matched the kit and passed prerequisite checks | Verify again after the signed production release installation |
-| [COMP-009](../components/COMP-009-backup-tools.md) Mirror and export | yes (Rust) | yes (local) | Bundle written, verified and cloned back; export against a scratch config (2026-10-19) | Add the first second-host mirror |
+| [COMP-001](../components/COMP-001-coordinator-skill.md) Coordinator skill | yes | mechanical paths | Dynamic lane derivation respecting `profiles.enabled`, degraded fallbacks, token-efficient lanes, and non-blocking QA | Run native Claude Code and Codex roles against v2 criteria |
+| [COMP-002](../components/COMP-002-agent-protocol.md) Agent protocol | yes | partially | Local role memory (`.factory/memory/<role>.md`), link-map navigation, living symbol inventory upkeep | Observe agents in a live lane |
+| [COMP-003](../components/COMP-003-role-agents.md) Role agents | yes | partially | Banned Opus and Fable; Sonnet, Haiku, and DeepSeek used; tester refactored to test scenario & script authoring | Observe each role in the pilot |
+| [COMP-004](../components/COMP-004-guard-hook.md) Guard hook | yes (Rust) | unit + differential | `cargo test`: 73 policy cases; identical decisions and messages to the Python guard on 117 inputs; tested with and without `pf` on PATH | Observe it blocking inside a live Claude Code session |
+| [COMP-005](../components/COMP-005-project-descriptor.md) Descriptor | yes (schema v2) | unit | Parsed by `cli/src/descriptor.rs` with `profiles.enabled` evaluation | `/factory init` on a real repo |
+| [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | scratch | Standard 6 Kanban columns, Markdown status sections (`## Ready`, `## In Progress`, `## Done`), loopback dashboard | Observe live model-driven jobs |
+| [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | `--profile` flag support, `.factory/memory/` gitignored, direct model configuration without external proxies | Review Client and Front-End chapter conflicts |
+| [COMP-008](../components/COMP-008-doctor.md) Doctor | yes (Rust) | yes | Machine, Factory and project checks healthy with CLI 2.0.0 | Run in updated projects |
+| [COMP-009](../components/COMP-009-backup-tools.md) Mirror and export | yes (Rust) | yes (local) | Bundle written, verified and cloned back; export against a scratch config | Add the first second-host mirror |
 | [COMP-010](../components/COMP-010-operator-profile.md) Operator profile | yes | n/a | Distilled from Hermes `USER.md`/`SOUL.md` | Keep current |
-| [COMP-011](../components/COMP-011-adapters.md) Adapters | Codex kit and manual adapters | partially | Generated Codex and Antigravity roles and shared Hermes/Gemini entry points. Verified direct Fable AI (Claude) and DeepSeek provider connectivity and completions without OpenRouter or 9Router proxying. | Add DeepSeek credit and repeat live probes; verify native role dispatch |
-| [COMP-012](../components/COMP-012-docs-gate.md) Docs map | yes | yes | `pf docs-map --fix --strict` on this repo: 62 docs, every folder has a README, every doc is reachable from `docs/README.md` (2026-10-19) | Run on a real product (`/factory init`) |
-| [COMP-014](../components/COMP-014-diagrams.md) Diagrams | yes | yes | 29 inline Mermaid blocks lint clean and parse with Mermaid CLI 11; `validate` reports a broken block with file and line (2026-10-20) | Confirm live rendering on GitHub and in IntelliJ with the Mermaid extension |
-| [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 1.6.0 bundles direct Fable AI and DeepSeek routing, adoption reconciliation, and verified provider fallback routing; 39 Rust tests, Clippy, format, guard, diagrams, docs map and doctor passed | Live end-to-end job and inherited child-repo doc links remain |
-| [COMP-016](../components/COMP-016-session-integration.md) Session integration and memory | yes | partially | Scratch workspace with two nested repos: workspace and module installs, `pf rules sync`, attribution off, doctor flags missing modules; `pf memory` read a project auto-memory directory; 15 cargo tests (2026-10-19) | Observe a live Claude session routing a request through `/factory`; run `/factory memory` on an adopted project |
-| [COMP-017](../components/COMP-017-adoption.md) Adoption | yes | partially | Read-only audit now recognizes a complete `product-factory` rule mirror and Hermes intake-only routing as reconciled configuration. Connect's active delivery descriptor covers Product, the complete customer Back-End (including installer/deployment/release tooling), and KMP Client. | Run a live delivery and land the needed MRs |
-| [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | partially | Per-stack library and pack maps are covered by tests. The installer creates missing files without replacing existing docs and reports chapter conflicts for review; a fresh generic repo produced a valid map | Review existing Connect numbering conflicts and broken child-repo links; the real multi-repo import completed for conflict-free modules |
-| [COMP-013](../components/COMP-013-constitution.md) Constitution | v1 | n/a | — | Revisit after the pilot retro |
+| [COMP-011](../components/COMP-011-adapters.md) Adapters | Codex kit and manual adapters | partially | Direct provider execution (Anthropic, DeepSeek, local endpoints) without Honcho, Multica, or 9Router | Add DeepSeek credit and repeat live probes |
+| [COMP-012](../components/COMP-012-docs-gate.md) Docs map | yes | yes | `pf docs-map --fix --strict` on this repo: every folder has a README, every doc reachable from `docs/README.md` | Run on a real product |
+| [COMP-014](../components/COMP-014-diagrams.md) Diagrams | yes | yes | Inline Mermaid blocks lint clean and parse with Mermaid CLI 11 | Confirm live rendering |
+| [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 2.0.0 with dynamic stage engine, brownfield scanner (`pf scan`), role memory CLI, and router-free provider execution; 42 Rust tests pass | Live end-to-end job |
+| [COMP-016](../components/COMP-016-session-integration.md) Session integration and memory | yes | partially | Local file role memory (`.factory/memory/<role>.md`) and auto-memory inspection | Observe a live Claude session routing through `/factory` |
+| [COMP-017](../components/COMP-017-adoption.md) Adoption | yes | partially | Brownfield repo ingestion (`pf scan` / `pf bootstrap`) and read-only audit | Run live delivery |
+| [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | partially | Per-stack library and pack maps covered by tests; living symbol inventory added | Review conflicts |
+| [COMP-013](../components/COMP-013-constitution.md) Constitution | v2.0 | n/a | Active — v2.0 modular roles, token-efficient lanes, local file memory, non-blocking QA | Revisit after pilot retro |
 
 ## Knowledge capture evidence (2026-11-10)
 

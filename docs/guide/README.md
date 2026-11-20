@@ -29,7 +29,7 @@ knowledge. Unfamiliar words are defined in the [glossary](GLOSSARY.md).
 | 05 | [portability-and-recovery](05-portability-and-recovery.md) | Mirrors, backups, and runbooks for a lost account, laptop or vendor |
 | 06 | [troubleshooting](06-troubleshooting.md) | Symptoms, causes and fixes |
 | 07 | [multi-repo workspaces](07-multi-repo-workspaces.md) | A multi-repo workspace under the factory, step by step |
-| 08 | [Hermes and Honcho](08-hermes-and-honcho.md) | Production routes, shared context and Factory jobs through Hermes |
+| 08 | [Hermes integration](08-hermes-agent-integration.md) | Production routes, direct providers and Factory jobs through Hermes |
 | 09 | [day-to-day usage](09-day-to-day-usage.md) · [فارسی](09-day-to-day-usage.fa.md) | Start views, give a job, inspect evidence and review its PR |
 | — | [GLOSSARY](GLOSSARY.md) | Terms |
 | — | [examples/AGENTS.example.md](examples/AGENTS.example.md) | A filled-in product `AGENTS.md` that the factory can work with |
@@ -48,7 +48,7 @@ knowledge. Unfamiliar words are defined in the [glossary](GLOSSARY.md).
   - [05 — Portability and recovery](05-portability-and-recovery.md)
   - [06 — Troubleshooting](06-troubleshooting.md)
   - [07 — Install Product Factory in a multi-repo workspace](07-multi-repo-workspaces.md)
-  - [08 — Run Product Factory through Hermes and Honcho](08-hermes-and-honcho.md)
+  - [08 — Run Product Factory through Hermes Agent Integration](08-hermes-agent-integration.md)
   - [۰۹ — استفادهٔ روزمره از کارخانهٔ محصول](09-day-to-day-usage.fa.md)
   - [09 — Use Product Factory day to day](09-day-to-day-usage.md)
   - [Glossary](GLOSSARY.md)

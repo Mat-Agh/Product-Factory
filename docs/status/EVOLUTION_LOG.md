@@ -1,10 +1,24 @@
 # Evolution log
 
 **Status:** Active — append-only
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
+
+## 2026-11-19 — Product Factory v2: Modular roster, adaptive fallbacks, local role memory, turnkey Kanban, brownfield ingestion, and router-free architecture
+
+- **Modular Agent Roster & Adaptive Fallbacks:** Added profile selection during `pf install` (`--profile`) and in `.factory/factory.yaml` under `profiles.enabled: [...]`. Enforced immutable mandatory roles (`coordinator`, `engineer`) and graceful degraded mode fallbacks for optional roles (`product-manager`, `designer`, `tech-lead`, `reviewer-*`, `tester`, `release-manager`).
+- **Token-Efficient Lane Selection:** Dynamically calibrated lanes (Fast/Trivial, Standard, Deep/Cross-cutting) without circular re-summarization loops. Enforced strict minimal artifact templates with first-line verdicts.
+- **Purged Honcho, Multica, and 9Router:** Completely removed legacy references and code for Honcho, Multica, and 9Router across `docs/`, `kit/`, and `cli/`. Rewrote `docs/guide/08-hermes-agent-integration.md` to focus on direct provider execution. Direct environment checks for `ANTHROPIC_API_KEY` and `DEEPSEEK_API_KEY`.
+- **Strict Model Constraints:** Enforced hard ban on `claude-opus` (any version) and `fable` / `claude-fable` across agents, descriptors, and CLI providers. Permitted models are restricted to `claude-sonnet` (3.5/3.7), `claude-haiku` (3.5), and DeepSeek (`deepseek-chat`, `deepseek-reasoner`).
+- **Local Role Memory:** Implemented local file-backed role memory at `.factory/memory/<role>.md` (gitignored, per-machine/role cache for operational gotchas, fragile hotspots, review rejections, and promotion candidates). Harness injects role memory into agent execution prompts and updates post-stage.
+- **Living Symbol Inventory:** Automated living code documentation under `docs/development/reference/symbol-inventory.md` capturing module, class, struct, function signatures, parameters, return types, rationale, and dependency call sites.
+- **Brownfield Codebase Ingestion:** Implemented `pf scan` and `pf bootstrap` in `cli/src/scan.rs` to introspect existing codebases, extract tools/scripts/commands into `09-tools...`, canonical samples into `15-code-samples...`, starter product/architecture docs, and generate initial symbol inventory.
+- **Turnkey Native Kanban Task Management:** Updated `.factory/backlog.md` with serialized claiming (`pf job claim --backlog`) supporting `## Ready`, `## In Progress`, `## Done`. Updated native loopback dashboard (`pf dashboard`) to standard 6 Kanban columns (`Product`, `Plan`, `Build`, `Review & QA`, `Gate / PR`, `Human & Done`).
+- **Refined Tester Role:** Refactored `tester` to non-blocking test scenario authoring and automated test scripts (`tests/`). Acceptance verdicts in `qa.md` accept `VERDICT: PASS`, `STATUS: READY`, `VERDICT: COMPLETE`, or `STATUS: SCENARIOS DOCUMENTED`.
+- **Cross-Repo & Cross-Stack Navigation:** Updated agent protocol to route through `docs/development/16-documentation-link-map.md` rather than exhaustive file tree globbing. Sibling contracts in monorepos are navigated via workspace descriptors.
+- **Quality Gates:** 42 Rust tests pass (35 unit + 7 job integration tests), Clippy clean, rustfmt clean, guard self-test passes 80/80 cases.
 
 ## 2026-11-18 — Version 1.6.0 release: Fable AI, DeepSeek direct provider routing, auxiliary pinning, and MoA optimization
 

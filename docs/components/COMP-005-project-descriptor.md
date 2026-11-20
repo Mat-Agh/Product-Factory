@@ -1,7 +1,7 @@
 # COMP-005 — Project descriptor
 
-**Status:** Implemented — schema version 1
-**Last updated:** 2026-10-19
+**Status:** Implemented — schema version 2
+**Last updated:** 2026-11-19
 **Source:** [`kit/.factory/factory.yaml`](../../kit/.factory/factory.yaml) (template)
 **Decisions:** [ADR-007](../decisions/ADR-007-truth-in-product-repo.md)
 
@@ -12,12 +12,13 @@ besides `AGENTS.md`. The descriptor says **where** things are and **what the
 policy is**. `AGENTS.md` says **how**: commands, conventions, docs map.
 Duplicating either one in the other is a defect.
 
-## Schema (version 1)
+## Schema (version 2)
 
 | Key | Type | Default | Used by | Meaning |
 |---|---|---|---|---|
-| `factory.version` | int | 1 | coordinator | Schema version. Bump it on breaking changes |
+| `factory.version` | int | 2 | coordinator | Schema version. Bump it on breaking changes |
 | `factory.source` | URL | factory repo | `/factory retro` | Where improvement PRs go |
+| `profiles.enabled` | list | `[coordinator, engineer, product-manager, designer, tech-lead, reviewer-code, reviewer-security, reviewer-ux, reviewer-ui, tester, release-manager]` | coordinator, `pf job` | Enabled role profiles. Coordinator and engineer are mandatory |
 | `product.name`, `product.one_liner` | string | — | product-manager, release-manager | Identity |
 | `product.locales` | list | `[en]` | product-manager, designer, reviewer-ux, tester, release-manager | Copy, RTL and release-note pairs |
 | `product.themes` | list | `[light]` | designer, reviewer-ui | Theme pairs to check |
@@ -59,7 +60,7 @@ Duplicating either one in the other is a defect.
 | `release.store_listing` | path | none | release-manager | Store metadata |
 | `limits.max_resumes` | int | 2 | coordinator | Engineer resumes after round 1 |
 | `limits.max_parallel_jobs` | int | 3 | coordinator | Concurrency cap |
-| `models.deep`, `models.build` | model ID or alias | opus, sonnet | `pf install` | Claude Code routes for deep and build roles |
+| `models.deep`, `models.build` | model ID or alias | sonnet, haiku | `pf install` | Permitted models (Opus and Fable are strictly banned) |
 | `models.codex_deep`, `models.codex_build` | model ID | session model | `pf install` | Optional Codex model routes. Effort comes from the canonical role |
 
 ## Verification

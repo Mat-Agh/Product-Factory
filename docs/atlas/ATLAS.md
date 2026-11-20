@@ -68,7 +68,7 @@ The role instructions and exact transition procedure live only in the
 | Product Git repository | Product `AGENTS.md`, descriptor, code, product docs, backlog, PR branches and accepted decisions ([descriptor](../components/COMP-005-project-descriptor.md)). |
 | Product `.factory/jobs/` | Local job state and evidence; ignored by Git. The branch and PR carry the product changes ([reading a job](../guide/03-reading-a-job.md)). |
 | Graphify cache | Refreshable, local index of extracted source symbols and relationships, plus an interactive view. Source files remain authoritative ([graph guide](../guide/04-add-a-project.md)). |
-| Hermes/9Router | Optional host, model routing and shared context for a deployment; they do not own product truth ([Hermes adapter](../adapters/hermes.md)). |
+| Hermes | Optional host and runtime adapter for a deployment; it does not own product truth ([Hermes adapter](../adapters/hermes.md)). |
 
 ## Operator surfaces
 

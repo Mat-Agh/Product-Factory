@@ -66,9 +66,9 @@ a community gap review (`mkelley33/zazencodes-season-3#7`). What it contributes:
 | Triage | coordinator scrum triage | none | **coordinator triage first, always** | Dedupe and splitting prevent wasted runs. |
 | Bugs | QA reproduces first | none | **repro stage** | Fixing before reproducing is fake-done. |
 | Ideas to market | out of scope (engineering gateway) | out of scope | **idea lane** (discovery → PRD → concept → ADR → roadmap) and **release lane** (launch kit, drafts only) | You want ideas to market-ready products. The irreversible launch steps stay human. |
-| Runtime | Hermes profiles, Multica board, cron | Claude Code subagents | **Claude Code first**, with role files that any agent can follow (adapters) | Officially supported runtime, and nothing locked to it. |
-| State | Hermes Kanban or Multica | `job.json` per job | **`job.json` per job, PRs and issues as durable record** | Survives account loss. The git host is the ledger. |
-| Model routing | 9Router combos per profile | opus/sonnet per agent | **opus for deep roles, sonnet for build roles**, in frontmatter | The same role classes, expressed natively. |
+| Runtime | Hermes profiles, cron | Claude Code subagents | **Claude Code first**, with role files that any agent can follow (adapters) | Officially supported runtime, and nothing locked to it. |
+| State | Hermes Kanban | `job.json` per job | **`job.json` per job, PRs and issues as durable record** | Survives account loss. The git host is the ledger. |
+| Model routing | Direct provider routes | sonnet/haiku per agent | **sonnet / deepseek-reasoner for deep roles, sonnet / deepseek-chat for build roles**, in frontmatter | The same role classes, expressed natively. |
 | Docs | docs-sync map | "update docs" in the spec | **docs-sync gate in reviewer-code**, with docs paths in the descriptor | A missing doc update fails review. |
 | Self-improvement | evolution log, curator review | Basili "reuse of experience" | **`/factory retro` → PR to this repo**, plus a dated evolution log | Improvements are proposed, never silent. |
 

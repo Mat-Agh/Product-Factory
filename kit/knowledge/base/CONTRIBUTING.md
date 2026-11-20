@@ -4,7 +4,7 @@
 **Last updated:** {{DATE}}
 
 This must match the hooks and CI exactly. The pipeline contract is in
-[docs/development/CICD.md](docs/development/CICD.md).
+[docs/knowledge/CICD.md](docs/knowledge/CICD.md).
 
 ## Branches
 
@@ -23,7 +23,7 @@ a human approval. Humans merge, tag, release and deploy.
 
 ## Before opening a change
 
-- [ ] The quality gates in `docs/development/09-tools-scripts-and-commands.md` pass
+- [ ] The quality gates in `docs/knowledge/09-tools-scripts-and-commands.md` pass
 - [ ] Contracts (API, events, schema) updated with the behaviour
 - [ ] Docs updated: the feature doc, `docs/features/IMPLEMENTATION_STATUS.md`,
       `CURRENT_STATE.md` when what the repo contains changed

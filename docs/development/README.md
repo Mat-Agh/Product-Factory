@@ -46,6 +46,9 @@ and not read the whole handbook for ordinary work.
   - [04 — Testing and verification](04-testing-and-verification.md)
   - [05 — Releases and versioning](05-releases-and-versioning.md)
   - [09 — Tools and commands](09-tools-scripts-and-commands.md)
+  - [15 — Code samples index](15-code-samples-index.md)
   - [16 — Documentation link map](16-documentation-link-map.md)
   - [Contributing to the Product Factory](CONTRIBUTING.md)
+- Subfolders:
+  - [Reference](reference/README.md)
 <!-- documentation-routing:end -->

@@ -5,7 +5,7 @@
 # not here. This file says WHERE things are and WHAT the policy is.
 
 factory:
-  version: 1
+  version: 2
   source: https://github.com/Mat-Agh/product-factory   # where /factory retro proposes changes
 
 product:
@@ -13,6 +13,13 @@ product:
   one_liner: What it is, for whom, in one sentence.
   locales: [en]                 # e.g. [en, fa]; agents pair copy and RTL checks with these
   themes: [light]               # e.g. [dark, light]; UI review pairs these
+
+# Modular Agent Roster:
+# Mandatory roles: coordinator, engineer (cannot be disabled).
+# Optional roles can be enabled/disabled to adapt the pipeline:
+# product-manager, designer, tech-lead, reviewer-code, reviewer-security, reviewer-ux, reviewer-ui, tester, release-manager
+profiles:
+  enabled: [product-manager, designer, tech-lead, reviewer-code, reviewer-security, reviewer-ux, reviewer-ui, tester, release-manager]
 
 layout: single-repo             # single-repo | multi-repo
 workspace_root: .               # multi-repo: the folder holding module clones
@@ -84,7 +91,8 @@ limits:
   max_parallel_jobs: 3
 
 models:
-  deep: opus                    # Claude Code model for deep roles (high effort)
+  deep: sonnet                  # Claude Code model for deep roles (high effort). No Opus.
   build: sonnet                 # Claude Code model for build roles (medium effort)
+  economy: haiku                # Claude Code model for economy/triage roles (low effort)
   # codex_deep: <model-id>      # Optional. Defaults to the Codex session's model
   # codex_build: <model-id>     # Optional. Effort is set independently of the model

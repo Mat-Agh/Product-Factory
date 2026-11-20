@@ -70,12 +70,12 @@
   <div class="files" id="dlgFiles"></div><pre id="dlgBody"></pre></dialog>
 <script>
 const COLS = [
-  ["Product", ["triage","discovery","spec","design","repro"]],
-  ["Plan", ["plan"]],
-  ["Build", ["build"]],
+  ["Product", ["triage","discovery","spec","design"]],
+  ["Plan", ["plan","repro"]],
+  ["Build", ["build","rework"]],
   ["Review & QA", ["review","qa","release"]],
   ["Gate / PR", ["gate","pr-open"]],
-  ["Human & done", ["needs-human","done","closed"]],
+  ["Human & Done", ["needs-human","done","closed","merged"]],
 ];
 const KNOWN = ["triage.md","discovery.md","spec.md","repro.md","design.md","plan.md","build.md","qa.md","gate.md","pr.md","release.md","retro.md"];
 const moduleFilter = document.getElementById("module");

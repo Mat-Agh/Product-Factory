@@ -64,7 +64,7 @@ network در کل نمایه جست‌وجو کنید. بوم دیداری تع�
 |---|---|
 | Claude Code | `/factory <request>` |
 | Codex | `$product-factory <request>` |
-| Hermes یا Gemini CLI | از عامل بخواهید برای درخواست از مهارت پروژهٔ Product Factory استفاده کند؛ برای فرمان و متن دقیق Hermes، [راهنمای ۰۸](08-hermes-and-honcho.md#start-work-from-hermes) را ببینید |
+| Hermes یا Gemini CLI | از عامل بخواهید برای درخواست از مهارت پروژهٔ Product Factory استفاده کند؛ برای فرمان و متن دقیق Hermes، [راهنمای ۰۸](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) را ببینید |
 | Antigravity | از مهارت و نقش‌های نصب‌شدهٔ Factory استفاده کنید |
 
 برای نخستین کار واقعی، درخواستی کوچک و آزمودنی بدهید، مثلاً:
@@ -101,9 +101,8 @@ pf job status
 
 وقتی کارکنان مسیریابی‌شده تنظیم شده‌اند، هماهنگ‌کننده نقش تعیین‌شده را فقط
 پس از تأیید مصرف API قابل‌پرداخت، با `pf providers run` و `--allow-api`
-اجرا می‌کند. آثار کار، وضعیت وظیفه را میان نقش‌ها حمل می‌کنند. Hermes می‌تواند
-از Honcho برای زمینهٔ مشترک تأییدشده نیز استفاده کند؛ Honcho جای شواهد کار
-یا اسناد محصول را نمی‌گیرد. [Hermes و Honcho](08-hermes-and-honcho.md).
+اجرا می‌کند. آثار کار، وضعیت وظیفه را میان نقش‌ها حمل می‌کنند. هر نقش
+حافظهٔ محلی در `.factory/memory/<role>.md` نگه می‌دارد. [ادغام با Hermes](08-hermes-agent-integration.md).
 
 ## ۵. بازبینی و پایان
 
@@ -121,7 +120,7 @@ pf job status
 | نشانه | بررسی بعدی |
 |---|---|
 | داشبورد باز نمی‌شود | آیا `pf dashboard` هنوز اجرا می‌شود؟ `pf doctor /path/to/product` و [رفع اشکال](06-troubleshooting.md) را ببینید. |
-| مسیر مدل در دسترس نیست | `pf providers --root /path/to/product check` و سپس آزمون واقعی مدل را اجرا کنید؛ میزبان و 9Router را بررسی کنید. |
+| مسیر مدل در دسترس نیست | `pf providers --root /path/to/product check` و سپس آزمون واقعی مدل را اجرا کنید؛ متغیرهای ارائه‌دهنده را بررسی کنید. |
 | گراف ناقص به نظر می‌رسد | `pf graph refresh --modules`، جست‌وجوی نمایه و مقایسه با کد منبع؛ [راهنمای گراف](04-add-a-project.md). |
 | کار متوقف شده است | کارت و `gate.md` یا اثر مسدودشده را بخوانید؛ علت را رفع و کار را ادامه یا بازکاری کنید. |
 | مالک تغییر معلوم نیست | توصیفگر فضای کار و [راهنمای چندمخزنی](07-multi-repo-workspaces.md) را ببینید؛ هر مخزن مستقل مالک کد و اسناد خود است. |

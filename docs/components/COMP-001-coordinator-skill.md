@@ -44,9 +44,10 @@ state transitions. It handles the VCS handoff after a verified gate. It never wr
 ## Configuration
 
 `limits.max_resumes`, `limits.max_parallel_jobs`, `vcs.*`,
-`surfaces.ui.port_base` and `risk.escalate_paths`, all in the descriptor. The
-model is whichever model the session runs. Opus is recommended for
-coordination.
+`surfaces.ui.port_base`, `profiles.enabled`, and `risk.escalate_paths`, all in the descriptor.
+The model is whichever model the session runs (claude-sonnet or deepseek-reasoner;
+Opus and Fable are strictly banned in Factory v2). Dynamic roster selection respects
+`profiles.enabled`.
 
 ## Verification
 

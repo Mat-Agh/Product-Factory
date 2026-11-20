@@ -5,7 +5,7 @@
 
 What must be proven before a capability or release is called done, who supplies
 the evidence, and which gate each claim satisfies. Gate definitions are in
-[../development/01-product-documentation.md](../development/01-product-documentation.md).
+[../knowledge/01-product-documentation.md](../knowledge/01-product-documentation.md).
 
 ## Ledger
 

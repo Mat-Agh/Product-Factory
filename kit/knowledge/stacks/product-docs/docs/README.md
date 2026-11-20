@@ -6,15 +6,15 @@
 This repository is the product source of truth: vision, requirements, the
 logical data model, design contracts, delivery packets, acceptance intent and
 cross-project coordination. Implementation repos link here and never copy.
-Agents start at [development/16-documentation-link-map.md](development/16-documentation-link-map.md).
+Agents start at [knowledge/16-documentation-link-map.md](knowledge/16-documentation-link-map.md).
 
 ## Start here
 
 | Need | Read |
 |---|---|
 | What the product is now | [../CURRENT_STATE.md](../CURRENT_STATE.md) |
-| Agent routing map | [development/16-documentation-link-map.md](development/16-documentation-link-map.md) |
-| How product docs are written | [development/01-product-documentation.md](development/01-product-documentation.md) |
+| Agent routing map | [knowledge/16-documentation-link-map.md](knowledge/16-documentation-link-map.md) |
+| How product docs are written | [knowledge/01-product-documentation.md](knowledge/01-product-documentation.md) |
 | Vision | [vision/README.md](vision/README.md) |
 | Requirements | [prd/README.md](prd/README.md) |
 | Acceptance gates | [acceptance/README.md](acceptance/README.md) |

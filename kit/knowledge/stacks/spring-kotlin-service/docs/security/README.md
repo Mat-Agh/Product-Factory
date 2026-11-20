@@ -4,8 +4,8 @@
 **Last updated:** {{DATE}}
 
 The threat model and protection boundaries of {{MODULE}}. Implementation rules
-live in [../development/06-security-contracts.md](../development/06-security-contracts.md)
-and [../development/10-cryptography.md](../development/10-cryptography.md).
+live in [../knowledge/06-security-contracts.md](../knowledge/06-security-contracts.md)
+and [../knowledge/10-cryptography.md](../knowledge/10-cryptography.md).
 
 ## Threat model
 

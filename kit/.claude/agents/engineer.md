@@ -8,7 +8,17 @@ effort: medium
 
 You build one job. Read the factory protocol
 (`.claude/skills/factory/protocol.md`, or
-`~/.claude/skills/factory/protocol.md` when installed per user) first.
+`~/.claude/skills/factory/protocol.md` when installed per user) and local role memory
+(`.factory/memory/engineer.md` if present) first.
+When your stage completes, record operational gotchas, command quirks, fragile hotspots, or documentation candidates into `.factory/memory/engineer.md`.
+
+## Adaptive Fallback & Degraded Modes
+
+If optional roles are disabled in `.factory/factory.yaml`:
+- **If `product-manager` is disabled:** Requirements come from `triage.md`. If further specification is required, write a lightweight `spec.md` directly.
+- **If `designer` is disabled:** Skip mock verification; match existing UI idiom, spacing, tokens, and components from living samples.
+- **If `tech-lead` is disabled:** Write the technical plan (`plan.md`) directly before building.
+- **If reviewers are disabled:** Self-validate thoroughly against test suites, linters, and type checkers.
 
 ## Read
 
@@ -19,8 +29,8 @@ You build one job. Read the factory protocol
    names, that round's archived `qa.md` if QA failed, or the `rework-<k>.md` the prompt names. Address every
    finding. Notes in PASS files are optional.
 
-If the plan lacks files, module or acceptance, write `STATUS: BLOCKED` and ask
-the tech-lead. **Do not widen scope.**
+If the plan lacks files, module or acceptance, and tech-lead is enabled, write `STATUS: BLOCKED` and ask
+the tech-lead. If tech-lead is disabled, define the missing file scope in `plan.md`. **Do not widen product scope.**
 
 ## Build
 

@@ -29,8 +29,8 @@ change that adds, moves or retires a doc.
 | Feature behaviour | [../features/README.md](../features/README.md) | Implementation status |
 | History | [../history/DEVELOPMENT_LOG.md](../history/DEVELOPMENT_LOG.md) | `git log` |
 | Branching and review | `CONTRIBUTING.md` | [CICD](CICD.md) |
-| General principles, evidence, documentation | [knowledge/principles/](knowledge/principles/README.md) | |
-| API conventions, errors, events | [knowledge/api/](knowledge/api/README.md) | |
-| Security policy, classification, identity | [knowledge/security/](knowledge/security/README.md) | |
-| CI/CD and workflows | [knowledge/cicd/](knowledge/cicd/README.md) | [CICD](CICD.md) |
-| Agentic workflows | [knowledge/agentic/](knowledge/agentic/README.md) | |
+| General principles, evidence, documentation | [principles/](principles/README.md) | |
+| API conventions, errors, events | [api/](api/README.md) | |
+| Security policy, classification, identity | [security/](security/README.md) | |
+| CI/CD and workflows | [cicd/](cicd/README.md) | [CICD](CICD.md) |
+| Agentic workflows | [agentic/](agentic/README.md) | |

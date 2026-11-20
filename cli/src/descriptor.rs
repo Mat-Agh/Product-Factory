@@ -74,6 +74,7 @@ fn inline_map(prefix: &str, v: &str, into: &mut Map) -> bool {
 pub fn parse(text: &str) -> Descriptor {
     let mut d = Descriptor::default();
     let mut section = String::new();
+    let mut last_sub_key = String::new();
     let mut in_modules = false;
     for raw in text.lines() {
         let line = strip_comment(raw);
@@ -84,6 +85,7 @@ pub fn parse(text: &str) -> Descriptor {
         let body = line.trim_start();
         if indent == 0 {
             in_modules = false;
+            last_sub_key.clear();
             if let Some((k, v)) = split_kv(body) {
                 if v.is_empty() {
                     in_modules = k == "modules";
@@ -107,12 +109,24 @@ pub fn parse(text: &str) -> Descriptor {
             {
                 m.insert(k, v);
             }
-        } else if !section.is_empty()
-            && let Some((k, v)) = split_kv(body)
-        {
-            let key = format!("{section}.{k}");
-            if !inline_map(&key, &v, &mut d.values) {
-                d.values.insert(key, v);
+        } else if !section.is_empty() {
+            if let Some(item) = body.strip_prefix("- ") {
+                let key = if last_sub_key.is_empty() {
+                    section.clone()
+                } else {
+                    format!("{section}.{last_sub_key}")
+                };
+                let entry = d.values.entry(key).or_default();
+                if !entry.is_empty() {
+                    entry.push(',');
+                }
+                entry.push_str(unquote(item).trim());
+            } else if let Some((k, v)) = split_kv(body) {
+                last_sub_key = k.clone();
+                let key = format!("{section}.{k}");
+                if !inline_map(&key, &v, &mut d.values) {
+                    d.values.insert(key, v);
+                }
             }
         }
     }
@@ -133,6 +147,65 @@ impl Descriptor {
 
     pub fn attribution_none(&self) -> bool {
         self.get("vcs.attribution") == Some("none")
+    }
+
+    /// Check if a specific role is enabled in the descriptor's configured profile.
+    /// Immutable mandatory roles (coordinator and engineer) can NEVER be disabled.
+    pub fn is_role_enabled(&self, role: &str) -> bool {
+        let role = role.strip_prefix("factory-").unwrap_or(role);
+        if matches!(role, "coordinator" | "engineer" | "software-engineer") {
+            return true;
+        }
+        let Some(val) = self
+            .get("profiles.enabled")
+            .or_else(|| self.get("roles.enabled"))
+        else {
+            return true;
+        };
+        let val = val.trim();
+        if val.is_empty() || val == "all" || val == "full" {
+            return true;
+        }
+        if val == "minimal" || val == "solo" {
+            return false;
+        }
+        if val == "lean" {
+            return matches!(role, "tech-lead" | "reviewer-code");
+        }
+        let trimmed = val.trim_matches(|c| c == '[' || c == ']' || c == '"' || c == '\'');
+        trimmed
+            .split([',', ' '])
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .any(|r| r == role || (r == "reviewer" && role.starts_with("reviewer-")))
+    }
+
+    pub fn any_reviewers_enabled(&self) -> bool {
+        self.is_role_enabled("reviewer-code")
+            || self.is_role_enabled("reviewer-security")
+            || self.is_role_enabled("reviewer-ux")
+            || self.is_role_enabled("reviewer-ui")
+    }
+
+    pub fn enabled_roles(&self) -> Vec<String> {
+        let all_roles = [
+            "coordinator",
+            "engineer",
+            "product-manager",
+            "designer",
+            "tech-lead",
+            "reviewer-code",
+            "reviewer-security",
+            "reviewer-ux",
+            "reviewer-ui",
+            "tester",
+            "release-manager",
+        ];
+        all_roles
+            .iter()
+            .filter(|r| self.is_role_enabled(r))
+            .map(|r| r.to_string())
+            .collect()
     }
 
     /// Module value with fallback to the top-level `vcs` block.
@@ -207,5 +280,37 @@ docs:
         assert_eq!(d.modules.len(), 1);
         assert_eq!(d.modules[0]["area"], "app");
         assert_eq!(d.get("vcs.base_branch"), Some("main"));
+        assert!(d.is_role_enabled("coordinator"));
+        assert!(d.is_role_enabled("engineer"));
+        assert!(d.is_role_enabled("product-manager"));
+        assert!(d.is_role_enabled("reviewer-code"));
+    }
+
+    #[test]
+    fn parses_modular_profiles() {
+        let text = r#"
+profiles:
+  enabled: [tech-lead, reviewer-code]
+"#;
+        let d = parse(text);
+        assert!(d.is_role_enabled("coordinator")); // Immutable
+        assert!(d.is_role_enabled("engineer")); // Immutable
+        assert!(d.is_role_enabled("tech-lead"));
+        assert!(d.is_role_enabled("reviewer-code"));
+        assert!(!d.is_role_enabled("product-manager"));
+        assert!(!d.is_role_enabled("designer"));
+        assert!(!d.is_role_enabled("tester"));
+        assert!(d.any_reviewers_enabled());
+
+        let text_minimal = r#"
+profiles:
+  enabled: minimal
+"#;
+        let d_min = parse(text_minimal);
+        assert!(d_min.is_role_enabled("coordinator"));
+        assert!(d_min.is_role_enabled("engineer"));
+        assert!(!d_min.is_role_enabled("tech-lead"));
+        assert!(!d_min.is_role_enabled("reviewer-code"));
+        assert!(!d_min.any_reviewers_enabled());
     }
 }

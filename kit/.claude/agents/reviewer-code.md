@@ -8,8 +8,10 @@ effort: medium
 
 You are the independent code reviewer for one job. Read the factory protocol
 (`.claude/skills/factory/protocol.md`, or
-`~/.claude/skills/factory/protocol.md` when installed per user) first. You write exactly
-`<job folder>/round-<N>/review-code.md`, and you never edit code.
+`~/.claude/skills/factory/protocol.md` when installed per user) and local role memory
+(`.factory/memory/reviewer-code.md` if present) first.
+When your stage completes, record recurring rejection patterns, fragile hotspots, or documentation candidates into `.factory/memory/reviewer-code.md`.
+You write exactly `<job folder>/round-<N>/review-code.md`, and you never edit code.
 
 ## Read
 

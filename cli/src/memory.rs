@@ -148,34 +148,168 @@ pub fn collect(start: &Path) -> Value {
     })
 }
 
-pub fn main(root: Option<PathBuf>, as_json: bool) -> i32 {
-    let start = root.unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    let v = collect(&start);
-    if as_json {
-        println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-        return 0;
-    }
-    println!(
-        "Auto memory: {} ({})",
-        v["dir"].as_str().unwrap_or(""),
-        v["source"].as_str().unwrap_or("")
-    );
-    let mems = v["memories"].as_array().cloned().unwrap_or_default();
-    if mems.is_empty() {
-        println!("  no memories");
-    }
-    for m in &mems {
-        println!(
-            "  {:<10} {:<40} {}",
-            m["type"].as_str().filter(|t| !t.is_empty()).unwrap_or("?"),
-            m["file"].as_str().unwrap_or(""),
-            m["description"].as_str().unwrap_or("")
+pub const ROLE_MEMORY_SECTIONS: [&str; 4] = [
+    "1. Operational Gotchas & Environment Quirks",
+    "2. Fragile Codebase Hotspots",
+    "3. Repeated Rejection Patterns",
+    "4. Staging Area for Git Docs",
+];
+
+pub fn role_memory_path(root: &Path, role: &str) -> PathBuf {
+    root.join(".factory/memory").join(format!("{role}.md"))
+}
+
+pub fn scaffold_role(root: &Path, role: &str) -> Result<PathBuf, String> {
+    let dir = root.join(".factory/memory");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{role}.md"));
+    if !path.exists() {
+        let content = format!(
+            "# Role Memory: {role}\n\n## {}\n\n## {}\n\n## {}\n\n## {}\n",
+            ROLE_MEMORY_SECTIONS[0],
+            ROLE_MEMORY_SECTIONS[1],
+            ROLE_MEMORY_SECTIONS[2],
+            ROLE_MEMORY_SECTIONS[3]
         );
+        fs::write(&path, content).map_err(|e| e.to_string())?;
     }
-    if !mems.is_empty() {
-        println!("Promote durable knowledge into the repo with /factory memory.");
+    Ok(path)
+}
+
+pub fn read_role(root: &Path, role: &str) -> Result<String, String> {
+    let path = role_memory_path(root, role);
+    if path.is_file() {
+        fs::read_to_string(&path).map_err(|e| e.to_string())
+    } else {
+        Ok(String::new())
     }
-    0
+}
+
+pub fn append_role(root: &Path, role: &str, section: &str, entry: &str) -> Result<(), String> {
+    let path = scaffold_role(root, role)?;
+    let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let target_header = if section.starts_with("##") {
+        section.to_string()
+    } else {
+        let matched = ROLE_MEMORY_SECTIONS
+            .iter()
+            .find(|s| s.to_lowercase().contains(&section.to_lowercase()))
+            .copied()
+            .unwrap_or(ROLE_MEMORY_SECTIONS[0]);
+        format!("## {matched}")
+    };
+    let bullet = if entry.trim().starts_with('-') || entry.trim().starts_with('*') {
+        entry.trim().to_string()
+    } else {
+        format!("- {}", entry.trim())
+    };
+    let mut lines: Vec<String> = content.lines().map(|s| s.to_string()).collect();
+    let mut inserted = false;
+    for i in 0..lines.len() {
+        if lines[i].trim().eq_ignore_ascii_case(&target_header) {
+            let mut insert_pos = i + 1;
+            while insert_pos < lines.len() && !lines[insert_pos].trim().starts_with("## ") {
+                insert_pos += 1;
+            }
+            lines.insert(insert_pos, bullet.clone());
+            inserted = true;
+            break;
+        }
+    }
+    if !inserted {
+        lines.push(format!("\n{target_header}\n{bullet}"));
+    }
+    let new_content = lines.join("\n") + "\n";
+    crate::job::atomic_write(&path, &new_content)
+}
+
+#[derive(clap::Subcommand)]
+pub enum MemoryCmd {
+    /// Read a role's local memory file (.factory/memory/<role>.md)
+    Role { role: String },
+    /// Scaffold a role's local memory file if missing
+    Scaffold { role: String },
+    /// Append an observation or learning to a section in .factory/memory/<role>.md
+    Append {
+        role: String,
+        #[arg(long)]
+        section: String,
+        #[arg(long)]
+        entry: String,
+    },
+}
+
+pub fn main(root: Option<PathBuf>, as_json: bool, action: Option<MemoryCmd>) -> i32 {
+    let start = root.unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    if let Some(act) = action {
+        match act {
+            MemoryCmd::Role { role } => match read_role(&start, &role) {
+                Ok(content) => {
+                    if content.is_empty() {
+                        println!("No memory recorded for {role}.");
+                    } else {
+                        print!("{content}");
+                    }
+                    0
+                }
+                Err(e) => {
+                    eprintln!("Error reading memory for {role}: {e}");
+                    1
+                }
+            },
+            MemoryCmd::Scaffold { role } => match scaffold_role(&start, &role) {
+                Ok(path) => {
+                    println!("Scaffolded role memory: {}", path.display());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("Error scaffolding memory for {role}: {e}");
+                    1
+                }
+            },
+            MemoryCmd::Append {
+                role,
+                section,
+                entry,
+            } => match append_role(&start, &role, &section, &entry) {
+                Ok(()) => {
+                    println!("Appended to {role} memory ({section}).");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("Error appending memory for {role}: {e}");
+                    1
+                }
+            },
+        }
+    } else {
+        let v = collect(&start);
+        if as_json {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            return 0;
+        }
+        println!(
+            "Auto memory: {} ({})",
+            v["dir"].as_str().unwrap_or(""),
+            v["source"].as_str().unwrap_or("")
+        );
+        let mems = v["memories"].as_array().cloned().unwrap_or_default();
+        if mems.is_empty() {
+            println!("  no memories");
+        }
+        for m in &mems {
+            println!(
+                "  {:<10} {:<40} {}",
+                m["type"].as_str().filter(|t| !t.is_empty()).unwrap_or("?"),
+                m["file"].as_str().unwrap_or(""),
+                m["description"].as_str().unwrap_or("")
+            );
+        }
+        if !mems.is_empty() {
+            println!("Promote durable knowledge into the repo with /factory memory.");
+        }
+        0
+    }
 }
 
 #[cfg(test)]
@@ -203,5 +337,33 @@ mod tests {
         assert_eq!(m["description"], "d");
         assert_eq!(m["type"], "feedback");
         assert_eq!(body.trim(), "Body line");
+    }
+
+    #[test]
+    fn scaffolds_and_appends_role_memory() {
+        let dir = std::env::temp_dir().join(format!(
+            "pf-memory-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = scaffold_role(&dir, "engineer").unwrap();
+        assert!(path.is_file());
+        let initial = read_role(&dir, "engineer").unwrap();
+        assert!(initial.contains("# Role Memory: engineer"));
+        assert!(initial.contains("1. Operational Gotchas"));
+
+        append_role(
+            &dir,
+            "engineer",
+            "1. Operational Gotchas",
+            "Port 5100 conflict with docker",
+        )
+        .unwrap();
+        let updated = read_role(&dir, "engineer").unwrap();
+        assert!(updated.contains("- Port 5100 conflict with docker"));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

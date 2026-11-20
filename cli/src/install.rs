@@ -410,9 +410,21 @@ fn append_entrypoint(root: &Path, name: &str, instructions: &str) -> Result<(), 
 }
 
 /// Draft topology and knowledge settings. Adoption supplies VCS and process rules.
-fn draft_descriptor(factory: &Path, root: &Path) -> Result<String, String> {
-    let template = fs::read_to_string(kit(factory).join(".factory/factory.yaml"))
+fn draft_descriptor(factory: &Path, root: &Path, profile: Option<&str>) -> Result<String, String> {
+    let mut template = fs::read_to_string(kit(factory).join(".factory/factory.yaml"))
         .map_err(|e| e.to_string())?;
+    if let Some(prof) = profile {
+        let replacement = if prof.starts_with('[') {
+            format!("profiles:\n  enabled: {prof}")
+        } else {
+            format!("profiles:\n  enabled: [{prof}]")
+        };
+        template = template.replacen(
+            "profiles:\n  enabled: [product-manager, designer, tech-lead, reviewer-code, reviewer-security, reviewer-ux, reviewer-ui, tester, release-manager]",
+            &replacement,
+            1,
+        );
+    }
     let (roots, missing) = discovery::inferred_roots(root);
     if !missing.is_empty() {
         return Err(format!(
@@ -468,7 +480,13 @@ fn draft_descriptor(factory: &Path, root: &Path) -> Result<String, String> {
     Ok(out)
 }
 
-pub fn project(factory: &Path, target: &Path, no_attribution: bool, modules: bool) -> i32 {
+pub fn project(
+    factory: &Path,
+    target: &Path,
+    no_attribution: bool,
+    modules: bool,
+    profile: Option<&str>,
+) -> i32 {
     let root = util::absolute(target);
     if !root.join(".git").exists() || util::git_root(&root) != root {
         warn(format!("{} is not a git repo", root.display()));
@@ -504,7 +522,7 @@ pub fn project(factory: &Path, target: &Path, no_attribution: bool, modules: boo
         let (text, draft) = match fs::read_to_string(&config) {
             Ok(text) => (text, false),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                (draft_descriptor(factory, &root)?, true)
+                (draft_descriptor(factory, &root, profile)?, true)
             }
             Err(e) => return Err(e.to_string()),
         };
@@ -567,15 +585,21 @@ pub fn project(factory: &Path, target: &Path, no_attribution: bool, modules: boo
         );
 
         let gi = root.join(".gitignore");
-        let ignore = fs::read_to_string(&gi).unwrap_or_default();
-        if !ignore.lines().any(|l| l == ".factory/jobs/") {
-            let sep = if ignore.is_empty() || ignore.ends_with('\n') {
-                ""
-            } else {
-                "\n"
-            };
-            fs::write(&gi, format!("{ignore}{sep}.factory/jobs/\n")).map_err(|e| e.to_string())?;
-            say("added .factory/jobs/ to .gitignore");
+        let mut ignore = fs::read_to_string(&gi).unwrap_or_default();
+        let mut added = Vec::new();
+        for pattern in [".factory/jobs/", ".factory/memory/"] {
+            if !ignore.lines().any(|l| l.trim() == pattern) {
+                if !ignore.is_empty() && !ignore.ends_with('\n') {
+                    ignore.push('\n');
+                }
+                ignore.push_str(pattern);
+                ignore.push('\n');
+                added.push(pattern);
+            }
+        }
+        if !added.is_empty() {
+            fs::write(&gi, &ignore).map_err(|e| e.to_string())?;
+            say(format!("added {} to .gitignore", added.join(", ")));
         }
 
         let source = if bundle::revision(factory).is_some() {

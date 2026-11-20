@@ -173,12 +173,12 @@ For a local router, `pf` also accepts
 `XDG_CONFIG_HOME`). It must be a regular, owner-private file (mode `0600`)
 with `url` and `api_key` fields. Environment variables take precedence.
 Hermes project registration can write this file from its existing private
-9Router credential; the project checkout never stores the key.
+credentials; the project checkout never stores the key.
 
-The router endpoint can be [9Router](https://github.com/decolua/9router/blob/master/gitbook/content/en/integration/other-tools.md)
-or an OpenAI-compatible gateway that supports tool calling. For a local 9Router,
-set `PF_ROUTER_URL=http://localhost:20128/v1` and enter the tier aliases from
-its dashboard. The endpoint belongs to the machine's environment so a project
+The router endpoint can be any OpenAI-compatible gateway or local endpoint (Ollama/vLLM)
+that supports tool calling. For a local endpoint,
+set `PF_ROUTER_URL=http://localhost:11434/v1` or configure direct provider API keys (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`).
+The endpoint belongs to the machine's environment so a project
 checkout cannot redirect a key. Native sign-in is handled by each host.
 Project configuration stores model routes in `.factory/model-routes.json`.
 

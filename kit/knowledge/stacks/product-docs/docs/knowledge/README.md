@@ -12,4 +12,4 @@ written, routed and kept true.
 | 02 | [requirements-and-delivery](02-requirements-and-delivery.md) | From idea to merged change, ledgers |
 | 03 | [repository-model](03-repository-model.md) | Authorities and contract direction across repositories |
 | 16 | [documentation-link-map](16-documentation-link-map.md) | Agent routing |
-| — | [knowledge/](knowledge/README.md) | General knowledge imported from the factory library: principles, CI/CD, agentic workflows |
+| — | [principles/](principles/README.md) | General knowledge imported from the factory library: principles, CI/CD, agentic workflows |

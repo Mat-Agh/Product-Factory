@@ -3,5 +3,6 @@
 .claude-export/
 __pycache__/
 .factory/jobs/
+.factory/memory/
 /cli/target/
 .idea/

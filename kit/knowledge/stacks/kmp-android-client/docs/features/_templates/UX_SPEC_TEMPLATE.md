@@ -35,5 +35,5 @@ Screen-reader labels, focus order, large text, RTL ordering, copy keys per langu
 
 ## Acceptance
 
-The runtime checks from `docs/development/ANDROID_ACCEPTANCE_TEST.md` that prove
+The runtime checks from `docs/knowledge/ANDROID_ACCEPTANCE_TEST.md` that prove
 this spec, and the evidence to record.

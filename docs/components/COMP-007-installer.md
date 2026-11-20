@@ -93,8 +93,8 @@ Use `--install-graphify` to provision the pinned Graphify CLI via `uv` when
 missing. A first interactive project install prompts for model routes, and
 `--configure-models` reopens setup. In automation, run `pf providers setup`
 with explicit flags after installing. The installer collects model aliases,
-never credentials; a Hermes/9Router/Honcho machine keeps those private and
-project-external. [Hermes + Honcho production guide](../guide/08-hermes-and-honcho.md)
+never credentials; environment variables keep those private and
+project-external. [Hermes agent integration guide](../guide/08-hermes-agent-integration.md)
 describes the route values and acceptance checks.
 
 <!-- documentation-routing:start -->

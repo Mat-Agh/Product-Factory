@@ -4,7 +4,7 @@
 **Last updated:** {{DATE}}
 
 This repository's contracts. The general rules are in
-[../development/knowledge/api/](../development/knowledge/api/README.md).
+[../knowledge/api/](../knowledge/api/README.md).
 
 | Surface | File | Owner service |
 |---|---|---|

@@ -196,13 +196,33 @@ pub fn target(root: &Path, stack: Option<String>, docs: Option<String>) -> Targe
         t.docs_root = d;
     }
     let docs_root = t.docs_root.trim_end_matches('/');
-    t.handbook = if t.stack == "product-docs" && t.root.join("development/README.md").is_file() {
+    t.handbook = if t
+        .root
+        .join(docs_root)
+        .join("knowledge/16-documentation-link-map.md")
+        .is_file()
+        || t.root.join(docs_root).join("knowledge/README.md").is_file()
+    {
+        format!("{docs_root}/knowledge")
+    } else if t.stack == "product-docs" && t.root.join("development/README.md").is_file() {
         "development".into()
+    } else if t
+        .root
+        .join(docs_root)
+        .join("development/16-documentation-link-map.md")
+        .is_file()
+        || t.root
+            .join(docs_root)
+            .join("development/README.md")
+            .is_file()
+    {
+        format!("{docs_root}/development")
     } else if t
         .root
         .join(docs_root)
         .join("16-documentation-link-map.md")
         .is_file()
+        && !t.root.join(docs_root).join("knowledge/README.md").is_file()
         && !t
             .root
             .join(docs_root)
@@ -211,13 +231,16 @@ pub fn target(root: &Path, stack: Option<String>, docs: Option<String>) -> Targe
     {
         docs_root.into()
     } else {
-        format!("{docs_root}/development")
+        format!("{docs_root}/knowledge")
     };
     t
 }
 
 fn map_path(rel: &str, t: &Target) -> String {
-    if let Some(rest) = rel.strip_prefix("docs/development/") {
+    if let Some(rest) = rel
+        .strip_prefix("docs/knowledge/")
+        .or_else(|| rel.strip_prefix("docs/development/"))
+    {
         format!("{}/{rest}", t.handbook)
     } else if let Some(rest) = rel.strip_prefix("docs/") {
         format!("{}/{rest}", t.docs_root.trim_end_matches('/'))
@@ -497,7 +520,9 @@ pub fn plan(factory: &Path, t: &Target) -> Result<Plan, String> {
         conflicts: vec![],
     };
     for (rel, src) in set {
-        if rel == "docs/development/README.md" && t.handbook == t.docs_root {
+        if (rel == "docs/development/README.md" || rel == "docs/knowledge/README.md")
+            && t.handbook == t.docs_root
+        {
             continue; // A flat handbook already shares the documentation index.
         }
         let dst = map_path(&rel, t);
@@ -848,9 +873,9 @@ mod tests {
         let s = template_set(&f, "spring-kotlin-service").unwrap();
         assert!(s.contains_key("CURRENT_STATE.md"));
         assert!(s.contains_key("docs/history/DEVELOPMENT_LOG.md"));
-        assert!(s.contains_key("docs/development/03-clean-architecture-layers.md"));
+        assert!(s.contains_key("docs/knowledge/03-clean-architecture-layers.md"));
         let p = template_set(&f, "product-docs").unwrap();
-        assert!(!p.contains_key("docs/development/15-code-samples-index.md"));
+        assert!(!p.contains_key("docs/knowledge/15-code-samples-index.md"));
         assert!(p.contains_key("docs/prd/_templates/PRD_TEMPLATE.md"));
         assert!(template_set(&f, "nope").is_err());
     }
@@ -869,13 +894,9 @@ mod tests {
     #[test]
     fn plan_counts_equivalents_and_init_never_overwrites() {
         let d = scratch("eq");
-        fs::create_dir_all(d.join("doc/development")).unwrap();
+        fs::create_dir_all(d.join("doc/knowledge")).unwrap();
         fs::write(d.join("CURRENT_STATE.md"), "# mine\n").unwrap();
-        fs::write(
-            d.join("doc/development/09-platform-shells.md"),
-            "# 09 mine\n",
-        )
-        .unwrap();
+        fs::write(d.join("doc/knowledge/09-platform-shells.md"), "# 09 mine\n").unwrap();
         fs::write(d.join("doc/IMPLEMENTATION_STATUS.md"), "# status\n").unwrap();
         // A flat chapter in the docs root with the same number and topic.
         fs::write(
@@ -886,8 +907,8 @@ mod tests {
         let t = target(&d, Some("typescript-web".into()), Some("doc".into()));
         let p = plan(&factory(), &t).unwrap();
         assert!(p.conflicts.iter().any(|(w, f)| w
-            == "doc/development/09-tools-scripts-and-commands.md"
-            && f == "doc/development/09-platform-shells.md"));
+            == "doc/knowledge/09-tools-scripts-and-commands.md"
+            && f == "doc/knowledge/09-platform-shells.md"));
         assert!(
             p.present
                 .iter()
@@ -898,7 +919,7 @@ mod tests {
         assert!(
             p.present
                 .iter()
-                .any(|x| x.wanted == "doc/development/05-security.md"
+                .any(|x| x.wanted == "doc/knowledge/05-security.md"
                     && x.found == "doc/05-security.md"
                     && !x.gaps.is_empty())
         );
@@ -909,13 +930,13 @@ mod tests {
         );
         assert!(
             a.created
-                .contains(&"doc/development/03-ui-design-system.md".to_string())
+                .contains(&"doc/knowledge/03-ui-design-system.md".to_string())
         );
         assert_eq!(
             fs::read_to_string(d.join("CURRENT_STATE.md")).unwrap(),
             "# mine\n"
         );
-        let ui = fs::read_to_string(d.join("doc/development/03-ui-design-system.md")).unwrap();
+        let ui = fs::read_to_string(d.join("doc/knowledge/03-ui-design-system.md")).unwrap();
         assert!(!ui.contains("{{DATE}}") && ui.contains("## Accessibility"));
         // Existing knowledge files get the missing sections, below the original text.
         let sec = fs::read_to_string(d.join("doc/05-security.md")).unwrap();
@@ -953,7 +974,7 @@ mod tests {
     #[test]
     fn merge_keeps_routing_block_last_and_fixes_links() {
         let d = scratch("merge");
-        let dev = d.join("docs/development");
+        let dev = d.join("docs/knowledge");
         fs::create_dir_all(&dev).unwrap();
         fs::write(
             dev.join("03-spring-clean-architecture-layers.md"),
@@ -971,13 +992,13 @@ mod tests {
         assert!(
             p.present
                 .iter()
-                .any(|x| x.wanted == "docs/development/02-kotlin-language.md"
-                    && x.found == "docs/development/02-kotlin-language-backend.md")
+                .any(|x| x.wanted == "docs/knowledge/02-kotlin-language.md"
+                    && x.found == "docs/knowledge/02-kotlin-language-backend.md")
         );
         let a = init(&factory(), &t, false).unwrap();
         assert!(
             !a.created
-                .contains(&"docs/development/03-clean-architecture-layers.md".to_string())
+                .contains(&"docs/knowledge/03-clean-architecture-layers.md".to_string())
         );
         let k = fs::read_to_string(dev.join("02-kotlin-language-backend.md")).unwrap();
         let (body, routing) = k
@@ -996,7 +1017,7 @@ mod tests {
     #[test]
     fn same_topic_under_another_number_is_present() {
         let d = scratch("topic");
-        let dev = d.join("docs/development");
+        let dev = d.join("docs/knowledge");
         fs::create_dir_all(&dev).unwrap();
         fs::write(dev.join("17-client-cryptography.md"), "# Crypto\n").unwrap();
         let t = target(&d, Some("kmp-android-client".into()), None);
@@ -1004,8 +1025,8 @@ mod tests {
         assert!(
             p.present
                 .iter()
-                .any(|x| x.wanted == "docs/development/12-client-cryptography.md"
-                    && x.found == "docs/development/17-client-cryptography.md")
+                .any(|x| x.wanted == "docs/knowledge/12-client-cryptography.md"
+                    && x.found == "docs/knowledge/17-client-cryptography.md")
         );
         fs::remove_dir_all(&d).ok();
     }
@@ -1051,13 +1072,11 @@ mod tests {
         let d = scratch("lib");
         let t = target(&d, Some("spring-kotlin-service".into()), None);
         init(&factory(), &t, false).unwrap();
-        let events =
-            fs::read_to_string(d.join("docs/development/knowledge/api/events.md")).unwrap();
+        let events = fs::read_to_string(d.join("docs/knowledge/api/events.md")).unwrap();
         // A link to another library page follows the pack map.
-        assert!(events.contains("](../../05-events-messaging.md)"));
+        assert!(events.contains("](../05-events-messaging.md)"));
         assert!(!events.contains("documentation-routing"));
-        let p0 =
-            fs::read_to_string(d.join("docs/development/00-engineering-principles.md")).unwrap();
+        let p0 = fs::read_to_string(d.join("docs/knowledge/00-engineering-principles.md")).unwrap();
         assert!(p0.starts_with("# Spring service engineering principles"));
         assert!(p0.contains("](03-clean-architecture-layers.md)"));
         fs::remove_dir_all(&d).ok();

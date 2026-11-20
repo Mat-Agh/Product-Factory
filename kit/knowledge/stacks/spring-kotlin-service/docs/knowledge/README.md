@@ -38,7 +38,7 @@ chapters a task needs, never the whole handbook.
 | 15 | [code-samples-index](15-code-samples-index.md) | Templates by task and by file type |
 | 16 | [documentation-link-map](16-documentation-link-map.md) | Agent routing across docs, source paths and rules |
 | — | [CICD](CICD.md) | This repo's pipeline: branching, conventions, pipeline by trigger |
-| — | [knowledge/](knowledge/README.md) | General knowledge imported from the factory library: principles, API, security, CI/CD, agentic workflows |
+| — | [principles/](principles/README.md) | General knowledge imported from the factory library: principles, API, security, CI/CD, agentic workflows |
 
 Numbering is shared across stacks: `00` principles, `09` tools, `15` samples, `16`
 link map. Stack chapters use the free numbers. When code and prose disagree,

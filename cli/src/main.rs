@@ -22,6 +22,7 @@ mod memory;
 mod providers;
 mod rules;
 mod runtime;
+mod scan;
 mod util;
 
 use std::path::PathBuf;
@@ -110,14 +111,37 @@ enum Cmd {
         #[command(subcommand)]
         action: KnowledgeCmd,
     },
-    /// Show this repo's Claude Code auto memory (for /factory memory)
+    /// Show this repo's Claude Code auto memory or manage local role memory files
     Memory {
         /// Repository to inspect (default: current directory)
-        #[arg(long)]
+        #[arg(long, global = true)]
         root: Option<PathBuf>,
         /// Machine-readable output
         #[arg(long)]
         json: bool,
+        #[command(subcommand)]
+        action: Option<memory::MemoryCmd>,
+    },
+    /// Scan a brownfield codebase to generate current state, tools, code samples and living symbol inventory
+    Scan {
+        /// Repository to scan (default: current directory)
+        #[arg(long, global = true)]
+        root: Option<PathBuf>,
+        /// Write generated documentation into docs/
+        #[arg(long, default_value_t = true)]
+        write: bool,
+    },
+    /// Bootstrap a factory setup on an existing codebase (combines scan, starter docs, and inventory)
+    Bootstrap {
+        /// Repository to bootstrap (default: current directory)
+        #[arg(long, global = true)]
+        root: Option<PathBuf>,
+    },
+    /// Generate and synchronize living code documentation, symbol inventory, and docs map
+    Docgen {
+        /// Repository root (default: current directory)
+        #[arg(long, global = true)]
+        root: Option<PathBuf>,
     },
     /// Configure or run project model routes without storing credentials
     Providers {
@@ -186,6 +210,9 @@ enum InstallCmd {
         /// Ask for project model routes after installing the project
         #[arg(long)]
         configure_models: bool,
+        /// Role profile to enable: full (default), lean (tech-lead, reviewer-code), minimal (engineer only)
+        #[arg(long)]
+        profile: Option<String>,
     },
     /// Install into one module repo of a multi-repo workspace, so sessions opened there use the factory
     Module {
@@ -323,11 +350,18 @@ fn run(cli: Cli) -> Result<i32, i32> {
                     root_only,
                     install_graphify,
                     configure_models,
+                    profile,
                 } => {
                     if install_graphify {
                         provision_graphify()?;
                     }
-                    let result = install::project(f, &path, no_ai_attribution, !root_only);
+                    let result = install::project(
+                        f,
+                        &path,
+                        no_ai_attribution,
+                        !root_only,
+                        profile.as_deref(),
+                    );
                     if result == 0
                         && (configure_models || providers::first_interactive_setup(&path))
                     {
@@ -361,7 +395,7 @@ fn run(cli: Cli) -> Result<i32, i32> {
                 }
                 InstallCmd::User { with_guard } => install::user(f, with_guard),
                 InstallCmd::All { path, with_guard } => {
-                    install::user(f, with_guard).max(install::project(f, &path, false, true))
+                    install::user(f, with_guard).max(install::project(f, &path, false, true, None))
                 }
             }
         }
@@ -411,7 +445,43 @@ fn run(cli: Cli) -> Result<i32, i32> {
                 } => knowledge::main_plan(f, root, stack, docs, modules, true, files_only),
             }
         }
-        Cmd::Memory { root, json } => memory::main(root, json),
+        Cmd::Memory { root, json, action } => memory::main(root, json, action),
+        Cmd::Scan { root, write } => scan::main(root, write),
+        Cmd::Bootstrap { root } => scan::main(root, true),
+        Cmd::Docgen { root } => {
+            let r = root.unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+            println!(
+                "Synchronizing living code documentation for {}...",
+                r.display()
+            );
+            match scan::scan_repo(&r) {
+                Ok(report) => {
+                    if let Err(e) = scan::generate_docs(&report) {
+                        eprintln!("Error generating docs: {e}");
+                        1
+                    } else {
+                        println!(
+                            "Generated living symbol inventory ({} symbols).",
+                            report.symbols.len()
+                        );
+                        graph::refresh_if_available(&r);
+                        let _ = docs_map::main(
+                            Some(r.clone()),
+                            "docs".to_string(),
+                            true,
+                            false,
+                            vec![],
+                        );
+                        println!("Documentation and code network fully synchronized.");
+                        0
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Scan error: {e}");
+                    1
+                }
+            }
+        }
         Cmd::Rules {
             action: RulesCmd::Sync,
             root,

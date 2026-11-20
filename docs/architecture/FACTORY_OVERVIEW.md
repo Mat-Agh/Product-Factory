@@ -102,22 +102,22 @@ sequenceDiagram
 
 | Role | Model | Writes | Never |
 |---|---|---|---|
-| coordinator (the `/factory` session) | session model (use Opus) | `triage.md`, `job.json`, exhausted-rounds `gate.md` | specs, plans, code, reviews |
-| product-manager | opus | `discovery.md`, `spec.md`, PRD in branch | runtime code |
-| designer | opus | `design.md`, design docs in branch | invented product behaviour, invented pixels |
-| tech-lead | opus | `plan.md`, ADR in branch, `gate.md`, `pr.md` | implementation, merge |
-| engineer | sonnet | code + docs commits, `build.md` | widening scope, pushing |
-| reviewer-code | sonnet | `review-code.md` | fixing |
-| reviewer-security | opus | `review-security.md` | fixing |
+| coordinator (the `/factory` session) | session model (sonnet / deepseek-reasoner) | `triage.md`, `job.json`, exhausted-rounds `gate.md` | specs, plans, code, reviews |
+| product-manager | sonnet / deepseek-reasoner | `discovery.md`, `spec.md`, PRD in branch | runtime code |
+| designer | sonnet | `design.md`, design docs in branch | invented product behaviour, invented pixels |
+| tech-lead | sonnet / deepseek-reasoner | `plan.md`, ADR in branch, `gate.md`, `pr.md` | implementation, merge |
+| engineer | sonnet / deepseek-chat | code + docs commits, `build.md` | widening scope, pushing |
+| reviewer-code | sonnet / deepseek-chat | `review-code.md` | fixing |
+| reviewer-security | sonnet / deepseek-reasoner | `review-security.md` | fixing |
 | reviewer-ux / reviewer-ui | sonnet | `review-ux.md` / `review-ui.md` | fixing |
-| tester | sonnet | `repro.md`, `qa.md` | fixing, self sign-off |
-| release-manager | opus | `release.md`, release files in branch | tagging, publishing, sending |
+| tester | sonnet / haiku | `repro.md`, `qa.md`, `tests/` | fixing, self sign-off |
+| release-manager | sonnet | `release.md`, release files in branch | tagging, publishing, sending |
 
-These follow Hermes' role classes. Thinking and gating roles use the deep model,
-and execution roles use the build model. Security is deep because its misses
-are the most expensive. To change a model, edit the agent's frontmatter in
-`kit/` and re-install. A reviewer from a different model family (for example a
-Codex review lens) is on the roadmap.
+Under Product Factory v2, Opus and Fable are strictly banned. Thinking and gating roles
+use `claude-sonnet` or `deepseek-reasoner`, and fast checks / scenario authoring use
+`claude-haiku` or `deepseek-chat`. Local role memory is read and updated via
+`.factory/memory/<role>.md`. Roles are modular and can be enabled or disabled via
+`profiles.enabled` in `.factory/factory.yaml`.
 
 ## Enforcement
 

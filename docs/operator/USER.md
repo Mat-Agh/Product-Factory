@@ -57,7 +57,7 @@ often EN and FA (RTL), with dark and light themes paired.
 
 | Project | Where | Notes |
 |---|---|---|
-| Hermes harness | `$HOME/Work/Hermes` (`Mat-Agh/Hermes`) | The earlier factory implementation on Hermes Agent and 9Router. See `docs/adapters/hermes.md`. |
+| Hermes harness | `$HOME/Work/Hermes` (`Mat-Agh/Hermes`) | The earlier factory implementation on Hermes Agent. See `docs/adapters/hermes.md`. |
 | Product Factory | `$HOME/Work/ProductFactory` (`Mat-Agh/product-factory`) | This repo. |
 
 <!-- documentation-routing:start -->

@@ -41,4 +41,4 @@ code and prose disagree.
 | — | [ANDROID_ACCEPTANCE_TEST](ANDROID_ACCEPTANCE_TEST.md) | Runtime acceptance checklist |
 | — | [CICD](CICD.md) | This repo's pipeline |
 | — | [../architecture/APP_ARCHITECTURE.md](../architecture/APP_ARCHITECTURE.md) | App architecture and data policy |
-| — | [knowledge/](knowledge/README.md) | General knowledge imported from the factory library: principles, API, security, CI/CD, agentic workflows |
+| — | [principles/](principles/README.md) | General knowledge imported from the factory library: principles, API, security, CI/CD, agentic workflows |

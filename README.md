@@ -91,8 +91,8 @@ GitLab issue, or the backlog.
 A single install prepares the project for Claude Code, Codex, Antigravity,
 Hermes and Gemini CLI. Claude Code, Codex and Antigravity have generated
 native roles. Hermes can coordinate from the same project skill. All hosts
-with terminal access can use the Factory worker routes for Claude, GPT,
-Gemini or an OpenAI-compatible router such as 9Router. Run
+with terminal access can use the Factory worker routes for Claude, DeepSeek,
+Gemini or an OpenAI-compatible direct endpoint. Run
 `pf providers setup` to choose models and `pf providers check` for local
 requirements. [Runtime setup](docs/guide/01-getting-started.md#model-routing)
 

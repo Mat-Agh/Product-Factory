@@ -6,8 +6,8 @@
 
 ## Context
 
-The earlier factory (Hermes) runs on Hermes Agent, with 9Router model routing,
-Multica boards and cron. It works, but it depends on self-hosted services and
+The earlier factory (Hermes) runs on Hermes Agent, with external model routing
+and cron. It works, but it depends on self-hosted services and
 many moving parts. The ZazenCodes video shows that an equivalent pipeline can
 be built from Claude Code's native skills and subagents, with no extra
 services. The operator also needs the factory to survive the loss of any one

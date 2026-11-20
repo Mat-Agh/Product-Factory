@@ -67,7 +67,7 @@ that host:
 |---|---|
 | Claude Code | `/factory <request>` |
 | Codex | `$product-factory <request>` |
-| Hermes or Gemini CLI | Ask the agent to use the installed Product Factory project skill for the request; for the exact Hermes launch and prompts, see [guide 08](08-hermes-and-honcho.md#start-work-from-hermes) |
+| Hermes or Gemini CLI | Ask the agent to use the installed Product Factory project skill for the request; for the exact Hermes launch and prompts, see [guide 08](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) |
 | Antigravity | Use its installed Factory skill and roles |
 
 For a first real job, give a small, testable request. For example:
@@ -105,9 +105,8 @@ Read [how to inspect a job](03-reading-a-job.md) for verdicts and artifacts.
 
 When routed workers are configured, the coordinator dispatches an assigned
 role through `pf providers run` only with `--allow-api` after billable API use
-is approved. Factory job artifacts carry the task across role changes. Hermes
-can additionally use Honcho for approved shared context; it does not replace
-job evidence or product docs. See [Hermes and Honcho](08-hermes-and-honcho.md).
+is approved. Factory job artifacts carry the task across role changes. Each
+role additionally maintains local memory in `.factory/memory/<role>.md`. See [Hermes integration](08-hermes-agent-integration.md).
 
 ## 5. Review and finish
 
@@ -125,7 +124,7 @@ step. See [PR review](03-reading-a-job.md#reviewing-the-pr) and
 | Symptom | Next check |
 |---|---|
 | Dashboard does not load | Is `pf dashboard` still running? Re-run `pf doctor /path/to/product`; see [troubleshooting](06-troubleshooting.md). |
-| Model route is unavailable | Run `pf providers --root /path/to/product check`, then a live model probe; inspect the agent host and 9Router. |
+| Model route is unavailable | Run `pf providers --root /path/to/product check`, then a live model probe; inspect provider credentials. |
 | Graph looks incomplete | Run `pf graph refresh --modules`, search the symbol index, and compare with source; see [graph navigation](04-add-a-project.md). |
 | Job stopped | Read the card and `gate.md` or blocked artifact, clear the cause, then resume or rework. |
 | Unsure which repo owns a change | Read the workspace descriptor and [multi-repo guide](07-multi-repo-workspaces.md); each independent repo owns its code and docs. |

@@ -32,7 +32,7 @@ humans merge, fail closed.
 
 ## Lanes
 
-Triage sets three things, and they pick the lane.
+Triage sets three things, and they dynamically derive the lane:
 
 - **type**: `idea`, `feature`, `bug`, `design`, `spike`, `docs`, `chore` or
   `release`.
@@ -43,41 +43,80 @@ Triage sets three things, and they pick the lane.
 - **surface**: `ui` (a page or screen changes), `api` (a contract changes) or
   `none`.
 
-The CLI derives the ordered stages from these triage choices. Reproduce bugs
-before work begins. For a standard or cross-cutting UI feature whose design
-source is missing or must change, pass `--design-needed` at preparation.
-Triage risk and cross-cutting work require an escalated gate.
+### Token-efficient lane selection
 
-`pf` requires the code lens on every build and the security lens on code
-changes. A UI change also requires both UX and UI. Honor stricter product
-rules by selecting the required security lens during triage.
+When optional roles are enabled, calibrate the lane based on complexity and surface.
+Never run all roles for every task:
+- **Fast / Trivial lane**: Triage → Build → Fast Review (if enabled) → Gate.
+  Zero extraneous specification, planning debate, or multi-round overhead.
+- **Standard lane**: Triage → Spec (if PM enabled) → Plan (if Tech Lead enabled) →
+  Build → Review → Gate.
+- **Deep / Cross-Cutting lane**: Full lifecycle with formal PRD, ADR under
+  `docs/decisions/`, and comprehensive multi-lens reviews.
+
+**Strict token-budgeting rules**:
+- Prevent redundant reasoning loops.
+- Prohibit agents from re-summarizing each other's entire artifacts. An agent
+  reads preceding artifacts for constraints and decisions, and cites only what it
+  acts upon.
+- Enforce strict, minimal artifact templates with machine-readable first-line verdicts.
+
+The CLI derives the ordered stages dynamically from triage choices and enabled
+roles. Reproduce bugs before work begins (if tester enabled). For a standard or
+cross-cutting UI feature whose design source is missing or must change, pass
+`--design-needed` at preparation. Triage risk and cross-cutting work require an
+escalated gate.
+
+`pf` requires enabled review lenses on build changes (code and security on code
+changes; UX and UI on UI changes). If all reviewers are disabled, the build
+advances directly to gate verification.
+
+## Modular roster & adaptive fallbacks
+
+Roles are modular and configured in `.factory/factory.yaml` under `profiles.enabled: [...]`:
+
+- **Immutable Mandatory Roles**: `coordinator` and `engineer` (`software-engineer`).
+  These can NEVER be disabled.
+- **Optional Roles**: `product-manager`, `designer`, `tech-lead`, `reviewer-code`,
+  `reviewer-security`, `reviewer-ux`, `reviewer-ui`, `tester`, `release-manager`.
+
+### Dynamic workflow fallbacks (degraded modes)
+
+When optional roles are disabled in the profile, the pipeline gracefully degrades
+without breaking delivery:
+- **If `product-manager` is disabled**: Requirements gathering and lightweight `spec.md`
+  fall back to `coordinator` (during triage) or `engineer`.
+- **If `designer` is disabled**: Skip UI mock verification; `engineer` implements standard
+  layout based on living samples in the codebase (`15-code-samples-index.md`).
+- **If `tech-lead` is disabled**: `engineer` writes the technical plan (`plan.md`) directly,
+  and `coordinator` acts as sanity gatekeeper.
+- **If all reviewers are disabled**: `engineer` self-validates against test suites; gate
+  advances directly to draft PR.
+- **If `tester` is disabled**: The testing stage is bypassed for gate clearance.
 
 ## Roles
 
 | Stage | Agent (`subagent_type`) | Writes (job folder unless noted) |
 |---|---|---|
 | triage | you | `triage.md` |
-| discovery | `product-manager` | `discovery.md` |
-| spec | `product-manager` | `spec.md` (+ PRD under `docs.prd_dir` in the worktree for idea/cross-cutting) |
-| repro | `tester` | `repro.md` |
-| design | `designer` | `design.md` (+ files under `docs.design_dir` in the worktree) |
-| plan | `tech-lead` | `plan.md` (+ ADR under `docs.adr_dir` in the worktree when needed) |
-| build | `engineer` | `build.md` + commits on the job branch `<branch>` |
-| review | `reviewer-code`, `reviewer-security`, `reviewer-ux`, `reviewer-ui` | `round-<N>/review-<lens>.md` |
-| qa | `tester` | `qa.md` |
-| gate | `tech-lead` (gate mode) | `gate.md`, `pr.md` |
-| release | `release-manager` | `release.md` + release files in the worktree |
+| discovery | `product-manager` (or coordinator) | `discovery.md` |
+| spec | `product-manager` (or coordinator/engineer) | `spec.md` (+ PRD under `docs.prd_dir` in worktree for idea/cross-cutting) |
+| repro | `tester` (if enabled) | `repro.md` |
+| design | `designer` (if enabled) | `design.md` (+ files under `docs.design_dir` in worktree) |
+| plan | `tech-lead` (or engineer) | `plan.md` (+ ADR under `docs.adr_dir` in worktree when needed) |
+| build | `engineer` | `build.md` + commits on job branch `<branch>` |
+| review | `reviewer-code`, `reviewer-security`, `reviewer-ux`, `reviewer-ui` (enabled lenses) | `round-<N>/review-<lens>.md` |
+| qa | `tester` (if enabled; non-blocking) | `qa.md` |
+| gate | `tech-lead` (or coordinator in degraded mode) | `gate.md`, `pr.md` |
+| release | `release-manager` | `release.md` + release files in worktree |
 
 ### Dispatch roles
 
-Read `pf providers check` for the workspace route configuration. Use
-`pf providers run <id> <role>` to resolve the role. Add `--allow-api` only when
-the operator authorizes API usage for this job. A result of 3 selects the host’s
-native role. Other failures are blockers. Report missing credentials by
-variable name, and never ask for key values in chat. Verify the artifact before
-advancing. Do not silently switch to another provider or rerun a role that
-already delivered its artifact. Route rework as a new role call with the
-recorded round and feedback.
+Read `pf providers check` for the workspace route configuration. Direct provider
+credentials (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`) or local endpoints are
+inspected without router dependencies. Use `pf providers run <id> <role>` to
+resolve the role. Add `--allow-api` only when the operator authorizes API usage
+for this job.
 
 In Claude Code, use the role name in the table. In Codex, spawn the installed
 custom agent named `factory-<role>` (for example `factory-tech-lead`). In
@@ -103,11 +142,13 @@ The first line of every artifact is its verdict:
 | `spec.md`, `plan.md`, `design.md`, `discovery.md`, `build.md`, `release.md` | `STATUS: READY` or `STATUS: BLOCKED` |
 | `repro.md` | `REPRODUCED` or `NOT REPRODUCED` |
 | `review-*.md` | `VERDICT: PASS` or `VERDICT: CHANGES` |
-| `qa.md` | `VERDICT: PASS` or `VERDICT: FAIL` |
+| `qa.md` | `VERDICT: PASS`, `STATUS: READY`, `VERDICT: COMPLETE`, `STATUS: SCENARIOS DOCUMENTED`, or `VERDICT: FAIL` |
 | `gate.md` | `READY` or `ESCALATE` |
 
 A missing file, or a first line that is not one of these verdicts, means **stop
-and tell the user**. Never guess a verdict.
+and tell the user**. Never guess a verdict. Note that `tester` authors and validates
+scenario matrices and automated test scripts (`tests/`); `qa.md` is non-blocking for
+gate clearance.
 
 ## Files and state
 
@@ -158,10 +199,19 @@ the current state. `worktree` is always an absolute path.
 ### Agent prompts
 
 Start every agent prompt with:
-`Job folder: <repo>/.factory/jobs/<job-id>/. Worktree: <worktree>. Branch: <branch>. Descriptor: <repo>/.factory/factory.yaml.`
+`Job folder: <repo>/.factory/jobs/<job-id>/. Worktree: <worktree>. Branch: <branch>. Descriptor: <repo>/.factory/factory.yaml. Memory: <repo>/.factory/memory/<role>.md.`
 Include the selected module, its absolute `module_worktree` path from job
-state, and its effective documentation paths in the handoff. Use
-`module_worktree` for module-relative commands, docs and changes. Keep the
+state, and its effective documentation paths in the handoff. Instruct the agent to:
+1. Read `.factory/memory/<role>.md` for local operational gotchas, fragile hotspots,
+   and past review rejection patterns before taking action.
+2. Navigate documentation through `docs/knowledge/16-documentation-link-map.md`
+   instead of exhaustive, token-wasting directory tree globbing.
+3. In monorepos/workspaces, read upstream contract docs across sibling modules using
+   the workspace descriptor.
+4. Update `.factory/memory/<role>.md` post-stage with any newly discovered gotchas,
+   fragile hotspots, or candidates for promotion to durable git docs.
+
+Use `module_worktree` for module-relative commands, docs and changes. Keep the
 Git worktree root available for whole-repository Git commands. Follow the path precedence in `protocol.md`, and verify those paths
 against the module's documentation index before assigning writes. After that
 comes the stage instruction (for example `Build round 1.` or

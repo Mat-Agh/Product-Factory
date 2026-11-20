@@ -418,18 +418,19 @@ struct Route {
 }
 
 fn route_lane(
+    d: &Descriptor,
     kind: &str,
     tier: &str,
     surface: &str,
     design_needed: bool,
-) -> Result<&'static [&'static str], String> {
+) -> Result<Vec<&'static str>, String> {
     if !["trivial", "standard", "cross-cutting"].contains(&tier)
         || !["none", "ui", "api"].contains(&surface)
         || (design_needed && (kind != "feature" || surface != "ui" || tier == "trivial"))
     {
         return Err("Invalid job tier, surface, or design flag".into());
     }
-    Ok(match (kind, tier, design_needed) {
+    let base_lane: &[&'static str] = match (kind, tier, design_needed) {
         ("feature" | "docs" | "chore", "trivial", false) => &["build", "review", "gate"],
         ("feature", _, true) => &["spec", "design", "plan", "build", "review", "qa", "gate"],
         ("feature", _, false) => &["spec", "plan", "build", "review", "qa", "gate"],
@@ -445,7 +446,39 @@ fn route_lane(
         }
         ("release", "standard" | "cross-cutting", _) => &["release", "gate"],
         _ => return Err(format!("No delivery lane for {kind}/{tier}")),
-    })
+    };
+
+    let mut lane: Vec<&'static str> = Vec::new();
+    for &stage in base_lane {
+        let keep = match stage {
+            "discovery" | "spec" => d.is_role_enabled("product-manager"),
+            "design" => d.is_role_enabled("designer"),
+            "plan" => {
+                if kind == "spike" || kind == "idea" {
+                    true
+                } else {
+                    d.is_role_enabled("tech-lead")
+                }
+            }
+            "repro" => d.is_role_enabled("tester") || d.is_role_enabled("tech-lead"),
+            "build" => true,
+            "review" => d.any_reviewers_enabled(),
+            "qa" => d.is_role_enabled("tester"),
+            "release" => true,
+            "gate" => true,
+            _ => true,
+        };
+        if keep {
+            lane.push(stage);
+        }
+    }
+    if ["feature", "bug", "chore", "docs"].contains(&kind) && !lane.contains(&"build") {
+        lane.insert(0, "build");
+    }
+    if !lane.contains(&"gate") {
+        lane.push("gate");
+    }
+    Ok(lane)
 }
 
 fn prepare(
@@ -467,7 +500,7 @@ fn prepare(
         reviews,
         escalate,
     } = route;
-    let lane = route_lane(&kind, &tier, &surface, design_needed)?;
+    let lane = route_lane(d, &kind, &tier, &surface, design_needed)?;
     let has_review = lane.contains(&"review");
     if reviews.iter().any(|s| !LENSES.contains(&s.as_str())) || (!has_review && !reviews.is_empty())
     {
@@ -475,6 +508,7 @@ fn prepare(
     }
     let reviewed = |name: &str| {
         has_review
+            && d.is_role_enabled(&format!("reviewer-{name}"))
             && match name {
                 "code" => true,
                 "security" => {
@@ -843,9 +877,10 @@ fn advance(
                 report.validate("build.md", &artifact(dir, "build.md")?)?;
             }
             let current = job["reviews"].as_object().ok_or("Missing review lenses")?;
-            if !current
-                .get("code")
-                .is_some_and(|v| matches!(v.as_str(), Some("pending" | "PASS" | "CHANGES")))
+            if d.is_role_enabled("reviewer-code")
+                && !current
+                    .get("code")
+                    .is_some_and(|v| matches!(v.as_str(), Some("pending" | "PASS" | "CHANGES")))
             {
                 return Err("The review round requires a code lens".into());
             }
@@ -884,7 +919,14 @@ fn advance(
             } else {
                 &archived
             };
-            if verdict(dir, file, &["VERDICT: PASS", "VERDICT: FAIL"])? == "VERDICT: FAIL" {
+            let choices = &[
+                "VERDICT: PASS",
+                "VERDICT: FAIL",
+                "STATUS: READY",
+                "STATUS: SCENARIOS DOCUMENTED",
+                "VERDICT: COMPLETE",
+            ];
+            if verdict(dir, file, choices)? == "VERDICT: FAIL" {
                 retry = Some(format!("QA failed in round {round}"));
             }
         }
@@ -953,7 +995,7 @@ fn advance(
             job["reviewed_commit"] = json!(head);
         }
         if next == "review" {
-            if changes_code {
+            if changes_code && d.is_role_enabled("reviewer-security") {
                 job["reviews"]["security"] = json!("pending");
             }
             let relative = format!("round-{round}");

@@ -45,7 +45,8 @@ blocked with the install hint above.
 | `pf providers setup`, `check` or `run <job-id> <role> --allow-api` | Configure or dispatch a model route | [Model routing](../guide/01-getting-started.md#model-routing) |
 | `pf dashboard [--dir .factory] [--port 8000]` | Serve the dashboard on loopback | [COMP-006](COMP-006-backlog-and-dashboard.md) |
 | `pf rules sync` | Generate path-scoped `.claude/rules/modules/<area>.md` from the descriptor | [COMP-016](COMP-016-session-integration.md) |
-| `pf memory [--json] [--root <repo>]` | Show the repo's auto memory, for `/factory memory` | [COMP-016](COMP-016-session-integration.md) |
+| `pf memory [--json] [--root <repo>] [role\|scaffold\|append]` | Show auto memory or manage local role memory (`.factory/memory/<role>.md`) | [COMP-016](COMP-016-session-integration.md) |
+| `pf scan [--root <path>]` / `pf bootstrap` | Brownfield repo ingestion: detect stack, entry points, commands, samples, and generate living symbol inventory | [Job lifecycle](../architecture/JOB_LIFECYCLE.md) |
 | `pf audit [path] [--modules] [--json]` | Inventory the existing agentic setup and flag clashes before adoption | [COMP-017](COMP-017-adoption.md) |
 | `pf knowledge stacks \| plan \| init [--files-only]` | Per-stack knowledge packs: plan the gaps, import missing files and append missing sections (never overwrites) | [COMP-018](COMP-018-knowledge-structure.md) |
 
@@ -66,7 +67,10 @@ it was built from.
 | `cli/src/doctor.rs` | Health check |
 | `cli/src/backup.rs` | Mirror and export |
 | `cli/src/dashboard.rs` | Loopback static server |
-| `cli/src/job.rs` and `cli/src/job_knowledge.rs` | Job state, committed change inspection and evidence gates |
+| `cli/src/descriptor.rs` | Descriptor parser and modular profile evaluation |
+| `cli/src/memory.rs` | Local role memory management |
+| `cli/src/scan.rs` | Brownfield repository scanner and symbol inventory |
+| `cli/src/job.rs` and `cli/src/job_knowledge.rs` | Job state, dynamic lane derivation, committed change inspection and evidence gates |
 | `cli/src/util.rs` | Paths, git, hashing, dates |
 
 The CLI uses `clap`, `regex`, `serde_json`, `shlex`, and `libc` on Unix.
@@ -103,7 +107,7 @@ checkout selected by `--root` or the current directory. `pf providers setup`,
 `pf providers check` and `pf providers run <job-id> <role> --allow-api` select,
 validate and dispatch the active role's route. Pass `--root` to select the
 workspace. [Model routing](../guide/01-getting-started.md#model-routing)
-For local 9Router use, the CLI can read an owner-private router config from
+For direct provider or local router use, the CLI can read an owner-private config from
 `~/.config/product-factory/router.json`; environment values override it.
 
 `pf job knowledge <id>` reports feature, spike and dependency signals, the

@@ -111,7 +111,7 @@ mod tests {
         let app = product.path().join("app");
         fs::create_dir(&app).unwrap();
         assert!(util::run("git", &["init", "-q"], Some(&app)));
-        assert_eq!(crate::install::project(&path, &app, false, false), 0);
+        assert_eq!(crate::install::project(&path, &app, false, false, None), 0);
         let roles = fs::read_dir(app.join(".codex/agents")).unwrap().count();
         assert_eq!(roles, 10);
         let installed = fs::read_to_string(app.join(".factory/installed.lock")).unwrap();
@@ -120,7 +120,7 @@ mod tests {
         let target = crate::knowledge::target(&app, None, None);
         crate::knowledge::init(&path, &target, true).unwrap();
         assert!(
-            app.join("docs/development/00-engineering-principles.md")
+            app.join("docs/knowledge/00-engineering-principles.md")
                 .is_file()
         );
         assert!(!path.join("docs/operator/USER.md").exists());

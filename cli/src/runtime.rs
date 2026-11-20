@@ -34,18 +34,25 @@ pub fn roles(factory: &Path, d: &Descriptor) -> Result<Vec<Role>, String> {
                 .and_then(|s| s.split_once("\n---\n"))
                 .ok_or_else(|| format!("Invalid frontmatter in {}", path.display()))?;
             let native_model = field(front, "model")?;
-            let tier = match native_model {
-                "opus" => "deep",
-                "sonnet" => "build",
-                other => return Err(format!("Unknown model tier {other} in {}", path.display())),
+            let effort = field(front, "effort")?;
+            let tier = match (native_model, effort) {
+                ("opus", _) => return Err("claude-opus is banned in Product Factory v2".into()),
+                ("fable", _) => return Err("fable is banned in Product Factory v2".into()),
+                (_, "high") => "deep",
+                (_, "low") => "economy",
+                ("sonnet", _) => "build",
+                ("haiku", _) => "economy",
+                (other, _) => return Err(format!("Unknown model tier {other} in {}", path.display())),
             };
             let model = d.get(&format!("models.{tier}")).unwrap_or(native_model);
+            if model.contains("opus") || model.contains("fable") {
+                return Err("claude-opus and fable models are strictly banned in Product Factory v2".into());
+            }
             if !model.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.:/@".contains(&b)) {
                 return Err(format!("Invalid Claude model ID in models.{tier}"));
             }
             let name = field(front, "name")?;
             let desc = field(front, "description")?;
-            let effort = field(front, "effort")?;
             let claude = text.replacen(&format!("\nmodel: {native_model}\n"), &format!("\nmodel: {model}\n"), 1);
 
             // JSON quoting for these strings is compatible with TOML basic strings.
