@@ -77,7 +77,8 @@ fn command(executable: &Path, root: &Path) -> Command {
         .current_dir(root)
         .env("GRAPHIFY_OUT", OUT)
         .env("GRAPHIFY_BACKEND", "none")
-        .env("GRAPHIFY_QUERY_LOG_DISABLE", "1");
+        .env("GRAPHIFY_QUERY_LOG_DISABLE", "1")
+        .env("GRAPHIFY_FORCE", "1");
     command
 }
 
@@ -323,7 +324,7 @@ fn rebuild(tool: &Path, root: &Path) -> Result<State, String> {
     // Submodules belong to separate Git histories. Exclude them even when
     // checked out and index them separately via workspace installation.
     let mut cmd = command(tool, root);
-    cmd.args(["extract", ".", "--code-only"]);
+    cmd.args(["extract", ".", "--code-only", "--force"]);
     for folder in ["/.factory/", "/.claude/", "/.agents/", "/.codex/"] {
         cmd.args(["--exclude", folder]);
     }
