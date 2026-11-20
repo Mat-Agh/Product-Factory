@@ -83,12 +83,15 @@ fn visible(relative: &Path) -> bool {
     }
 }
 
-fn respond(mut s: &TcpStream, status: &str, ctype: &str, body: &[u8]) {
+fn respond(mut s: &TcpStream, status: &str, ctype: &str, body: &[u8], is_head: bool) {
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    let _ = s.write_all(head.as_bytes()).and_then(|_| s.write_all(body));
+    let _ = s.write_all(head.as_bytes());
+    if !is_head {
+        let _ = s.write_all(body);
+    }
 }
 
 fn handle(root: &Path, stream: TcpStream) {
@@ -98,22 +101,46 @@ fn handle(root: &Path, stream: TcpStream) {
     }
     let mut parts = line.split_whitespace();
     let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
-    if method != "GET" {
-        return respond(&stream, "405 Method Not Allowed", "text/plain", b"GET only");
+    if method == "OPTIONS" {
+        let head = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let _ = (&stream).write_all(head.as_bytes());
+        return;
     }
+    if method != "GET" && method != "HEAD" {
+        return respond(
+            &stream,
+            "405 Method Not Allowed",
+            "text/plain",
+            b"GET, HEAD, OPTIONS only",
+            false,
+        );
+    }
+    let is_head = method == "HEAD";
     let path = if path == "/" { "/dashboard.html" } else { path };
     let Some(p) = resolve(root, path) else {
-        return respond(&stream, "403 Forbidden", "text/plain", b"forbidden");
+        return respond(
+            &stream,
+            "403 Forbidden",
+            "text/plain",
+            b"forbidden",
+            is_head,
+        );
     };
     let relative = p.strip_prefix(root).unwrap();
     if !visible(relative) || !discovery::local_path(root, relative) {
-        return respond(&stream, "404 Not Found", "text/plain", b"not found");
+        return respond(
+            &stream,
+            "404 Not Found",
+            "text/plain",
+            b"not found",
+            is_head,
+        );
     }
     if p.is_dir() {
         if !path.ends_with('/') {
             let loc = format!("{path}/");
             let head = format!(
-                "HTTP/1.1 301 Moved Permanently\r\nLocation: {loc}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 301 Moved Permanently\r\nLocation: {loc}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             );
             let _ = (&stream).write_all(head.as_bytes());
             return;
@@ -150,11 +177,18 @@ fn handle(root: &Path, stream: TcpStream) {
             "200 OK",
             "text/html; charset=utf-8",
             body.as_bytes(),
+            is_head,
         );
     }
     match fs::read(&p) {
-        Ok(b) => respond(&stream, "200 OK", content_type(&p), &b),
-        Err(_) => respond(&stream, "404 Not Found", "text/plain", b"not found"),
+        Ok(b) => respond(&stream, "200 OK", content_type(&p), &b, is_head),
+        Err(_) => respond(
+            &stream,
+            "404 Not Found",
+            "text/plain",
+            b"not found",
+            is_head,
+        ),
     }
 }
 

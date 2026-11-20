@@ -1,10 +1,17 @@
 # Evolution log
 
 **Status:** Active — append-only
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
+
+## 2026-11-20 — Dashboard CORS, HEAD, and OPTIONS support with multi-port loopback availability
+
+- Added `HEAD` and `OPTIONS` HTTP method handling and `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`, `Access-Control-Allow-Headers: *` CORS headers to `cli/src/dashboard.rs`. This allows Electron/webview desktop apps (such as Hermes) and external health checkers to query the loopback dashboard without cross-origin or method rejections.
+- Cleaned up obsolete 9Router dashboard entry from Connect `.factory/atlas.json`.
+- Restarted daemon cleanly on port 8000 and 4545 with the updated `pf v2.0.0` binary.
+- All gates passing: 42 Rust tests, Clippy clean, rustfmt clean, guard self-test 80/80, 160 docs strict map, 31 Mermaid blocks.
 
 ## 2026-11-19 — Product Factory v2: Modular roster, adaptive fallbacks, local role memory, turnkey Kanban, brownfield ingestion, and router-free architecture
 

@@ -1,7 +1,7 @@
 # Product Factory implementation status
 
 **Status:** Active audit record
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 **Factory revision:** CLI 2.0.0 Product Factory v2 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
@@ -29,7 +29,7 @@ there is recorded evidence that it works.
 | [COMP-003](../components/COMP-003-role-agents.md) Role agents | yes | partially | Banned Opus and Fable; Sonnet, Haiku, and DeepSeek used; tester refactored to test scenario & script authoring | Observe each role in the pilot |
 | [COMP-004](../components/COMP-004-guard-hook.md) Guard hook | yes (Rust) | unit + differential | `cargo test`: 73 policy cases; identical decisions and messages to the Python guard on 117 inputs; tested with and without `pf` on PATH | Observe it blocking inside a live Claude Code session |
 | [COMP-005](../components/COMP-005-project-descriptor.md) Descriptor | yes (schema v2) | unit | Parsed by `cli/src/descriptor.rs` with `profiles.enabled` evaluation | `/factory init` on a real repo |
-| [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | scratch | Standard 6 Kanban columns, Markdown status sections (`## Ready`, `## In Progress`, `## Done`), loopback dashboard | Observe live model-driven jobs |
+| [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | yes (local) | Standard 6 Kanban columns, Markdown status sections (`## Ready`, `## In Progress`, `## Done`), loopback dashboard with HEAD, OPTIONS, and CORS support | Observe live model-driven jobs |
 | [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | `--profile` flag support, `.factory/memory/` gitignored, direct model configuration without external proxies | Review Client and Front-End chapter conflicts |
 | [COMP-008](../components/COMP-008-doctor.md) Doctor | yes (Rust) | yes | Machine, Factory and project checks healthy with CLI 2.0.0 | Run in updated projects |
 | [COMP-009](../components/COMP-009-backup-tools.md) Mirror and export | yes (Rust) | yes (local) | Bundle written, verified and cloned back; export against a scratch config | Add the first second-host mirror |
