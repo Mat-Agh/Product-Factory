@@ -23,7 +23,7 @@ logic. Stack chapters add their own layout rules
 | Suffix or name | Meaning |
 |---|---|
 | Plain name | Domain model (`Message`, `Call`) |
-| `*Dto` | Wire shape (HTTP, WebSocket), `@Serializable` or Jackson-mapped |
+| `*Dto` | Wire shape (HTTP request/response, WebSocket), `@Serializable` or Jackson-mapped |
 | `*Entity` | Backend persistence row (JPA) |
 | `*Data` | Client persisted local data |
 | `*Repository` / `*RepositoryImpl` | Domain persistence interface / data implementation |
@@ -39,7 +39,8 @@ never `sendMessage` or `repo`.
 ## Structure rules
 
 - Prefer `val`, data classes, and sealed interfaces for results and errors.
-- One public top-level type per file.
+- One public top-level type per file. Only related extension functions may share a file.
+- Receiver functions in network clients, remote sources, local datastores, and database layers must receive individual primitive parameters and build/populate objects internally. Passing pre-assembled container/request objects into function receivers across boundaries is prohibited.
 - Interfaces and implementations are explicit; implementations are `internal`
   and constructed only at the composition root, which exposes the interface.
 - Every non-trivial use case has explicit input and output types.

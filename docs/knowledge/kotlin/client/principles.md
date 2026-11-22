@@ -32,23 +32,22 @@ Interfaces and implementations live in separate files.
 
 ## Kotlin and data rules
 
-- Plain names are domain models; `*Dto` is a wire shape; `*Data` is persisted local
-  data.
+- Plain names are domain models; `*Dto` is a wire shape; `*Data` is persisted local data.
+- All network request and response objects must carry the `Dto` suffix.
+- Receiver functions in network clients, remote sources, and persistence layers must receive individual primitive parameters and build container/payload objects internally; passing request container objects across boundaries is prohibited.
 - Extension mappers named `toModel()`, `toDto()`, `toData()`.
 - DTOs and persistence types never reach presentation code.
-- Coroutines with `StateFlow` / `SharedFlow` and structured concurrency. No
-  `GlobalScope`.
+- Coroutines with `StateFlow` / `SharedFlow` and structured concurrency. No `GlobalScope`.
 - Versions only in `gradle/libs.versions.toml`.
 
 ## UI and navigation
 
-- Compose UI renders state and emits actions. Business work stays in use cases and
-  repositories.
-- Use the design-system module's tokens and components, never feature-local styling.
-- Feature navigation owns typed keys and stack mutation. Cross-feature navigation
-  goes through the shared shell contract.
-- Localization keys stay paired across languages; verify RTL where a right-to-left
-  language ships.
+- Compose UI renders state and emits actions. Business work stays in use cases and repositories.
+- Dual screen composable pattern: a caller/middleware function (wires ViewModel and events, no preview) delegates to a `private` drawing composable with the same name.
+- Every drawing composable must have dual `@PreviewDarkEn` and `@PreviewLightFa` functions ending in `*Preview`.
+- Use the design-system module's tokens and components, never feature-local styling. Non-screen components belong in `:core:design_system` in their own dedicated files.
+- Feature navigation owns typed keys and stack mutation. Cross-feature navigation goes through the shared shell contract.
+- Standard KMP localization: zero hardcoded strings in presentation; use typed multiplatform string providers with paired keys for English (LTR) and Persian (RTL).
 
 ## Targets
 

@@ -11,10 +11,20 @@
 | Implementation | `data/repository/<Name>RepositoryImpl.kt` |
 | Remote source | `data/source/<name>_remote_source/` |
 | Local source | `data/source/<name>_local_source/` |
-| Wire types | `data/dto/*Dto.kt` |
+| Wire types | `data/dto/*Dto.kt` or `core/network/.../model/*Dto.kt` |
 
-Repository interfaces return domain types. DTOs stay in `data/` and map with
-`toModel()`.
+Repository interfaces return domain types. DTOs stay in `data/` (or `:core:network`) and map with `toModel()`.
+
+### DTO Wire Naming Standard
+
+- Every network request and response object used for network business **must** have the `Dto` suffix (e.g., `AuthResponseDto`, `CreateMessageRequestDto`, `OtpRequestDto`, `OtpResponseDto`, `ConfirmActionRequestDto`).
+- Strictly adhere to one public/internal DTO class per file.
+
+### Parameter Passing: Primitive-First Signatures
+
+- Every function in network clients, remote sources, local persistence/datastores, and database communications that needs values to create, fill, or send an object in its body **must stop receiving container/request objects**.
+- Instead, the function must receive the individual primitive/typed parameters it needs (e.g., `phone: String`, `code: String`, `content: String`, `actionId: String`, `inputs: Map<String, String>`).
+- The function constructs and populates the internal request DTO or data entity within its own body. Passing pre-assembled container objects into function receivers across layer boundaries is strictly prohibited.
 
 ## Remote
 
