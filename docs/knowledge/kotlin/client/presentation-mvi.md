@@ -134,10 +134,35 @@ flowchart LR
 
 ## Navigation
 
-- Each feature owns typed navigation keys under `presentation/navigation/` and
-  mutates its own stack.
-- Cross-feature hops go through shell events, never into another feature's
-  navigation host.
+### Navigation 3 (Nav3) Standard Architecture
+
+Navigation in KMP follows the AndroidX Navigation 3 typed-key paradigm, decoupled from platform AARs through the `:core:design_system:navigation` facade (`NavKey`, `NavBackStack<K : NavKey>`, `FeatureNavigationDisplay`).
+
+Every feature module owns a dedicated `presentation/navigation/` directory with:
+1. **`<Feature>NavigationKey.kt`**:
+   - A `@Serializable` sealed class implementing `NavKey`.
+   - Every destination within the feature is a typed subclass: `@Serializable data object <Name> : <Feature>NavigationKey()` for static pages, or `@Serializable data class <Name>(val id: String) : <Feature>NavigationKey()` for parameterized destinations.
+   - Defines a `START` destination in its companion object.
+2. **`<Feature>NavigationGraph.kt`**:
+   - A public `@Composable fun <Feature>NavigationGraph(...)` that serves as the entry point into the feature's UI.
+   - Observes or manages the feature's navigation key backstack and renders the corresponding screens (`FeatureNavigationDisplay` or `when(key)`).
+   - Receives `onDariaEvent: (DariaEvent) -> Unit` for bubbling cross-feature navigation intents to the shared shell.
+3. **Internal Backstack State (Optional)**:
+   - For multi-step feature flows, `<Feature>NavigationViewModel` (extending `FeatureNavigationViewModel<K>`) and `<Feature>NavigationAction` handle local push, pop, and stack replacement within the feature.
+
+```text
+feature/<name>/src/commonMain/kotlin/.../presentation/navigation/
+  <Feature>NavigationKey.kt
+  <Feature>NavigationGraph.kt
+  <Feature>NavigationViewModel.kt (optional)
+  <Feature>NavigationAction.kt (optional)
+```
+
+### Shared Shell Root Graph (`:shared`)
+
+- The root application shell defines `AppNavigationKey.kt` (sealed class: `Authentication`, `Connect`, `Settings`) and `AppNavigationGraph.kt`.
+- The shell composes the top-level feature graphs (`AuthenticationNavigationGraph`, `ConnectNavigationGraph`, `CommunicationsNavigationGraph`, `CartableNavigationGraph`, `ProfileNavigationGraph`).
+- Features never import or navigate another feature's graph directly; cross-feature hops are communicated through shell events (`DariaEvent`).
 - Deep links are validated (IDs, capability state) before navigation.
 
 ## States every screen designs
