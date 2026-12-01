@@ -1,17 +1,29 @@
 # Current repository state
 
-**Status:** Active — Product Factory v2
-**Last updated:** 2026-11-19
+**Status:** Active — Product Factory v3.0.0
+**Last updated:** 2026-12-01
 
 This repository owns the Product Factory: an agentic pipeline that takes a product
 idea or request through triage, product, design, planning, build, parallel
 review, QA and a gate to a pull request that a human merges. It also owns the
 release lane, which produces a launch kit.
 
-In Product Factory v2, the factory has transitioned to a modular, router-free,
-file-backed architecture:
+In Product Factory v3.0.0, all reusable development, product, business, design,
+test, and stack handbooks moved out into the central public repository
+[`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge), while Factory-managed
+repositories keep only project-specific documentation under `docs/` and
+synchronize latest-release links automatically via `pf knowledge sync`:
 
 - **Rules:** [`CONSTITUTION.md`](../governance/CONSTITUTION.md) (v2.0).
+- **Product Repository Architecture & Templates:** Updated based on the latest `develop`
+  branch of the product repository (`Daria-Connect-Product`). Enforces the three temporal
+  horizons (`lab/` future, `planning/` next, specification folders now: `foundation/`,
+  `model/`, `requirements/`, `features/`, `catalog/`, `scenarios/`, `architecture/`, `data/`),
+  top-level domains (`business/`, `product/`, `design/`, `development/`, `templates/`, `tools/`),
+  standard domain skeletons, and the full library of 24 document templates and reference examples.
+- **First-Class Cursor Support:** Operational bringing up of Cursor with full MCP parity
+  from Claude (`GitLab`, `github`, `playwright`, `serena`, `figma`, `gitkraken`, `MCP_DOCKER`),
+  skills, project/role memories, and comprehensive workflow/task management rules.
 - **Modular Agent Roster & Adaptive Fallbacks:** profiles are configured via
   `profiles.enabled` in `.factory/factory.yaml` and `--profile` during installation.
   Mandatory roles (`coordinator`, `engineer`) are immutable. Optional roles

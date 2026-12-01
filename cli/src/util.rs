@@ -169,6 +169,13 @@ pub fn claude_home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".claude"))
 }
 
+/// Cursor config dir: $CURSOR_CONFIG_DIR or ~/.cursor.
+pub fn cursor_home() -> PathBuf {
+    env::var_os("CURSOR_CONFIG_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cursor"))
+}
+
 /// Days since 1970-01-01 → (year, month, day). Howard Hinnant's civil_from_days.
 fn civil(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;

@@ -49,7 +49,6 @@ fn main() -> io::Result<()> {
         "kit/.factory/factory.yaml",
         "kit/AGENTS.factory.md",
         "kit/knowledge",
-        "docs/knowledge",
         "docs/governance/CONSTITUTION.md",
     ] {
         collect(root, Path::new(item), &mut assets)?;

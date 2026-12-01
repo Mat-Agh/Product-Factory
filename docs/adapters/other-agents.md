@@ -44,7 +44,24 @@ coordinator can dispatch `factory-<role>` subagents generated under
 the configured cross-provider route.
 [Antigravity custom subagents](https://antigravity.google/docs/subagents?tab=cli)
 
-## Gemini CLI, Cursor and other compatible hosts
+## Cursor
+
+`pf install project <repo>` (and `pf install module`) installs:
+
+- `.cursor/skills/factory/SKILL.md` (`name: factory`), so `/factory` appears
+  in Cursor's slash menu for `/factory add <task>`, `/factory next`,
+  `/factory <request>`, `/factory issue <n|url>`, `/factory status`, and the
+  remaining coordinator commands;
+- `.cursor/rules/product-factory.mdc` (`alwaysApply: true`), which keeps every
+  Cursor session aligned with `.factory/backlog.md`, isolated worktrees, and
+  human-only merges;
+- `.cursor/agents/factory-coordinator.md` and `.cursor/agents/factory-<role>.md`
+  for every enabled role in `profiles.enabled`.
+
+`pf install user` also symlinks `~/.cursor/skills/factory` when `~/.cursor` is
+present so `/factory` stays available across projects.
+
+## Gemini CLI and other compatible hosts
 
 Load the `product-factory` skill or follow the instructions in `AGENTS.md`.
 Use `pf job` for state and `pf providers run` for independent routed roles.

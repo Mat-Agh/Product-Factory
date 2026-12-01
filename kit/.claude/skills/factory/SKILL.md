@@ -87,7 +87,7 @@ without breaking delivery:
 - **If `product-manager` is disabled**: Requirements gathering and lightweight `spec.md`
   fall back to `coordinator` (during triage) or `engineer`.
 - **If `designer` is disabled**: Skip UI mock verification; `engineer` implements standard
-  layout based on living samples in the codebase (`15-code-samples-index.md`).
+  layout based on living samples in the codebase (`docs/reference/code-samples-index.md`).
 - **If `tech-lead` is disabled**: `engineer` writes the technical plan (`plan.md`) directly,
   and `coordinator` acts as sanity gatekeeper.
 - **If all reviewers are disabled**: `engineer` self-validates against test suites; gate
@@ -204,8 +204,9 @@ Include the selected module, its absolute `module_worktree` path from job
 state, and its effective documentation paths in the handoff. Instruct the agent to:
 1. Read `.factory/memory/<role>.md` for local operational gotchas, fragile hotspots,
    and past review rejection patterns before taking action.
-2. Navigate documentation through `docs/knowledge/16-documentation-link-map.md`
-   instead of exhaustive, token-wasting directory tree globbing.
+2. Navigate project documentation through `docs/README.md`, and stack standards
+   through the mapped `Mat-Agh/knowledge` release links (`.factory/factory.yaml`
+   `knowledge:`), instead of exhaustive, token-wasting directory tree globbing.
 3. In monorepos/workspaces, read upstream contract docs across sibling modules using
    the workspace descriptor.
 4. Update `.factory/memory/<role>.md` post-stage with any newly discovered gotchas,
@@ -253,10 +254,10 @@ comes the stage instruction (for example `Build round 1.` or
    writes `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` into
    `.claude/settings.json`. Agents and you then add no AI trailer or line.
 8. **Knowledge.** Verify each module's detected `stack` and `docs_root` in
-   the draft. For a shared Git history, use `pf knowledge plan --modules` to
-   find nested stack handbooks. Then run `/factory knowledge plan` and offer
-   `/factory knowledge init`, which imports the stack's knowledge pack: missing
-   files with full content, and missing sections appended to existing docs.
+   the draft (`pf knowledge stacks` shows the `Mat-Agh/knowledge` folder mapping).
+   Then run `/factory knowledge plan` and offer `/factory knowledge init` (or
+   `pf knowledge sync --modules` on existing repos) so project-only docs and
+   `Mat-Agh/knowledge` latest-release links are wired without copying generic handbooks.
 9. **Memory.** In Claude Code, run `/factory memory` once to review existing
    auto memory. In Codex, review the repo's existing memory files during adoption.
 10. Check both installed kits with `pf doctor`. Check that the base
@@ -409,14 +410,13 @@ operator approves.
      folder's format (for example `.mdc` with frontmatter for Cursor). Also
      propose one short "Product Factory" line in `AGENTS.md` and `CLAUDE.md`,
      pointing to it, plus an `.md` import where `CLAUDE.md` lacks one.
-   - **initialize**: the knowledge structure of the module's stack is missing
-     files or sections (`pf knowledge plan`). Propose `/factory knowledge init`,
-     which imports the missing files with the pack's content and appends the
-     missing sections to existing docs for review, never overwriting or editing
-     existing text. List each numbering conflict (a
-     template chapter whose number the repo already uses for another topic) for
-     the operator: renumber one of them, or keep both and record the mapping in
-     the handbook README.
+   - **initialize**: project documentation scaffolds or external `Mat-Agh/knowledge`
+     release links are missing or outdated (`pf knowledge plan`). Propose
+     `/factory knowledge init` (for greenfield scaffolds) or `/factory knowledge sync`
+     (which updates `docs/README.md`, `AGENTS.md`, and `.factory/factory.yaml`
+     with the latest `Mat-Agh/knowledge` release links, relocates project-specific
+     `reference/`, `DEV_SETUP*`, `CICD*`, `tools`, and `code-samples` files under
+     `docs/`, and prunes redundant local copies of generic stack handbooks).
    - **decide**: needs the operator, for example another automation that takes
      issues (pause it, keep it for intake, or retire it), a plaintext credential
      (rotate and move it), or foreign docs routing markers (keep them, or convert
@@ -436,38 +436,31 @@ operator approves.
 5. Re-run `pf audit`. When no BLOCKER remains, mark `adoption.md` complete. It is
    committed with the factory setup as the record of how this project was adopted.
 
-## /factory knowledge [plan|init|refresh]
+## /factory knowledge [plan|init|sync|refresh]
 
-Every repo keeps the knowledge structure of its stack: `CURRENT_STATE.md`, the
-development history (`history/DEVELOPMENT_LOG.md`), the stack handbook (`00`
-principles, stack chapters, `09` tools and commands, `15` code samples, `16` link
-map, CI/CD), architecture, decisions, features and status, cross-project
-routers, and sessions. The templates are in the factory's `kit/knowledge/`
-(`pf knowledge stacks`).
+Repositories keep **project-specific** truth under `docs/` (`CURRENT_STATE.md`,
+`history/DEVELOPMENT_LOG.md`, `architecture/`, `decisions/`, `features/`,
+`reference/`, `cross-project/`, `sessions/`), while reusable language,
+framework, testing, product, business, design, PHP, Python, Rust, JS, Kotlin,
+and AI knowledge lives centrally in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge)
+(`pf knowledge stacks` shows every stack-to-folder mapping).
 
-- **plan**: run `pf knowledge plan` (add `--modules` in a workspace). Report the
-  files to import (`+`), equivalents (`=`), existing files missing sections (`~`,
-  with the headings), and numbering conflicts (`!`). It changes nothing.
-- **init**: after the operator agrees, open one `docs` job per repo. In the job
-  worktree run `pf knowledge init --root <worktree>` (with `--stack`/`--docs` if
-  the descriptor does not set them). It creates the missing files with the pack's
-  real stack knowledge, and appends the missing sections to existing knowledge
-  files inside a `pf-knowledge` block marked for review. It never overwrites or
-  edits existing text. The engineer then **adapts** the import to the repo:
-  - fill the scaffolds from the code: real commands in `09`, the real canonical
-    sample in `15`, the current state in `CURRENT_STATE.md`, and a first
-    `DEVELOPMENT_LOG.md` entry summarising history from `git log`;
-  - for each merged section, keep it, adjust it to the repo (names, paths,
-    commands, the repo's own policy), or delete it where the repo already covers
-    the topic or the rule does not apply; then remove the `pf-knowledge` markers;
-  - leave no `<…>` placeholder or template line in a merged file.
-  The reviewer checks that no merged section contradicts the repo's own rules.
-- **refresh**: keep stack knowledge current with the outside world. For each
-  library and tool in the library-stack and tools chapters, check the upstream
-  release notes and docs (cite sources) for new versions, deprecations and
-  breaking changes. Check each code sample in `15` still matches the living code.
-  Propose the updates as a `docs` job (and dependency upgrades as separate,
-  escalated `chore` jobs). Never upgrade silently.
+- **plan**: run `pf knowledge plan` (add `--modules` in a workspace). Report
+  missing project-only scaffolds (`+`), missing/stale external `Mat-Agh/knowledge`
+  release links, and any legacy copied `docs/knowledge/` files ready to migrate or prune.
+- **init**: run `pf knowledge init` (or inside a `docs` job worktree) to create
+  missing project scaffolds from `kit/knowledge/` and inject the external
+  `Mat-Agh/knowledge` latest-release links into `docs/README.md`, `AGENTS.md`,
+  and `.factory/factory.yaml`. Never overwrites existing prose or copies generic handbooks.
+- **sync**: run `pf knowledge sync [--modules]` when updating an existing repo or
+  adopting a new release of `Mat-Agh/knowledge`. It resolves the latest release
+  of `Mat-Agh/knowledge`, updates `docs/README.md`, `AGENTS.md`, and
+  `.factory/factory.yaml`, preserves & relocates project-specific reference files
+  (`reference/*`, `DEV_SETUP*`, `CICD*`, tools, code samples) into `docs/` /
+  `docs/reference/`, prunes legacy copied generic stack handbooks, and updates links.
+- **refresh**: contribute durable cross-project patterns upstream to
+  `Mat-Agh/knowledge` using its `CONTRIBUTING.md`, `MAP.md`, `templates/`, and
+  `skills/HOW_TO_WRITE_SKILLS.md` guidelines; never commit secrets or product-only facts there.
 
 ## /factory memory
 

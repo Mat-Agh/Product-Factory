@@ -17,7 +17,8 @@ Generated role files end with one newline so a fresh installation passes Git whi
 | Hermes | Shared coordinator skill, project context, file-backed role memory and independent workers with canonical role prompts |
 | Codex | Shared coordinator skill and generated TOML roles with native model and effort overrides |
 | Antigravity | Shared coordinator skill and generated Markdown subagents with Pro and Flash tiers |
-| Gemini CLI, Cursor and other compatible hosts | Shared entry point and CLI worker dispatch |
+| Cursor | `/factory` project and user skill (`.cursor/skills/factory/SKILL.md`), always-on rule (`.cursor/rules/product-factory.mdc`), and generated `factory-*.md` subagents |
+| Gemini CLI and other compatible hosts | Shared entry point and CLI worker dispatch |
 
 ## Known limitations
 

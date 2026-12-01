@@ -4,8 +4,8 @@
 **Last updated:** {{DATE}}
 
 What must be proven before a capability or release is called done, who supplies
-the evidence, and which gate each claim satisfies. Gate definitions are in
-[../knowledge/01-product-documentation.md](../knowledge/01-product-documentation.md).
+the evidence, and which gate each claim satisfies. Reusable product lifecycle
+rules live in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) (`stacks/product/`).
 
 ## Ledger
 

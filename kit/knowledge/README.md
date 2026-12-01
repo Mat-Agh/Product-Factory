@@ -1,20 +1,15 @@
-# Knowledge packs
+# Project scaffolds
 
-Project scaffolds plus, per stack, a `pack.map` into the factory's development
-knowledge library (`docs/knowledge/`). `pf knowledge plan` shows what a repository
-lacks; `pf knowledge init` imports it.
+**Status:** Active
+**Last updated:** 2026-12-01
 
-- `base/` — scaffolds every repository gets (current state, history, status, area
-  READMEs, handbook index, link map, CI/CD, contributing, ADR and feature templates).
-- `stacks/<name>/` — the stack's own scaffolds, overriding base files with the same
-  path, plus:
-  - `pack.map` — `<library page> <destination>` per line; a line ending in `/`
-    imports a whole library folder, skipping pages mapped explicitly;
-  - `.exclude` — base paths the stack does not need.
+Repository-local project documentation scaffolds (`CURRENT_STATE.md`, `CONTRIBUTING.md`, `docs/README.md`, `architecture/`, `decisions/`, `features/`, `history/`, `reference/`, `sessions/`, `cross-project/`).
 
-Paths under `docs/` map to the module's `docs_root`. Placeholders in scaffolds:
-`{{PRODUCT}}`, `{{MODULE}}`, `{{AREA}}`, `{{STACK}}`, `{{DATE}}`.
+Generic engineering, stack, and process handbooks do **not** live inside target repositories anymore — they live centrally at [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge) ([latest release](https://github.com/Mat-Agh/knowledge/releases/latest)) and are linked dynamically into `docs/README.md`, `AGENTS.md`, and `.factory/factory.yaml` by `pf knowledge init` / `pf knowledge sync`.
 
-Library pages are knowledge: created when missing and merged section by section
-into an existing equivalent. Scaffolds are created when missing and never merged.
-Write knowledge in `docs/knowledge/`, never here.
+- `base/` — project scaffolds every repository receives
+- `stacks/<name>/` — stack-specific project-local doc folders (for example `docs/api/`, `docs/security/`, `docs/data/`) overriding `base/`
+
+Placeholders expanded when scaffolding missing files: `{{PRODUCT}}`, `{{MODULE}}`, `{{AREA}}`, `{{STACK}}`, `{{DATE}}`.
+
+Scaffolds are created when missing and never overwrite existing repository content.

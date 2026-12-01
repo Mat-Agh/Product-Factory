@@ -43,11 +43,10 @@ Lint only the changed files, and never in a mode that rewrites files.
    outside the module's documented layout, a doc folder without its required
    index, or a failing documentation check. Use `pf docs-map --root
    <module-worktree> --docs <docs-root>` for Factory-format maps and the
-   module's own checks for an adopted format. Missing knowledge upkeep (protocol table: `CURRENT_STATE.md`, the
-   `DEVELOPMENT_LOG.md` entry, the tools, samples and library-stack chapters,
-   `IMPLEMENTATION_STATUS.md`) for what this change did is also **CHANGES**.
-   So is a knowledge import left unreviewed: a `pf-knowledge` marker, a `<…>`
-   placeholder, or a merged section that contradicts the repo's own rules.
+   module's own checks for an adopted format. Missing project doc upkeep (protocol table: `CURRENT_STATE.md`, the
+   `DEVELOPMENT_LOG.md` entry, `docs/reference/` tools, samples and symbol inventory,
+   `IMPLEMENTATION_STATUS.md`, and `docs/README.md` knowledge reference) for what this change did is also **CHANGES**.
+   So is any `<…>` placeholder left in scaffolded docs, or copied generic stack handbooks re-introduced under `docs/knowledge/`.
    Follow the protocol’s independent knowledge review and include its evidence
    in PASS artifacts for enrolled jobs.
 8. **Commits**: short messages, nothing stray, tree clean.

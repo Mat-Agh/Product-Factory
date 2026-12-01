@@ -3,9 +3,9 @@
 **Status:** Active
 **Last updated:** {{DATE}}
 
-The threat model and protection boundaries of {{MODULE}}. Implementation rules
-live in [../knowledge/06-security-contracts.md](../knowledge/06-security-contracts.md)
-and [../knowledge/10-cryptography.md](../knowledge/10-cryptography.md).
+The threat model and protection boundaries of {{MODULE}}. Reusable security and
+cryptography standards live in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest)
+(`stacks/kotlin/backend/spring/security.md` and `shared/security/`).
 
 ## Threat model
 

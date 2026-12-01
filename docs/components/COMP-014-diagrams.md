@@ -9,8 +9,7 @@
 
 Diagrams are inline ` ```mermaid ` blocks inside the documents. GitHub, GitLab and IDE previews render them live, so they resize,
 follow the reader's theme and stay editable text that agents can read and change.
-The style rules are in
-[principles/documentation](../knowledge/principles/documentation.md#diagrams).
+The style rules live in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) (`shared/principles/documentation.md#diagrams`).
 
 ## Interface
 

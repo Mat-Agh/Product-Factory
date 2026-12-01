@@ -38,7 +38,31 @@ const ROOT_ALLOWED: &[&str] = &[
     "CURRENT_STATE.md",
     "CONTRIBUTING.md",
     "INSTALL.md",
+    "MAP.md",
+    "REPOSITORY_STRUCTURE.md",
+    "GEMINI.md",
 ];
+
+const PRODUCT_DOC_ROOTS: &[&str] = &[
+    "product/",
+    "business/",
+    "design/",
+    "test/",
+    "tests/",
+    "templates/",
+    "development/",
+];
+
+fn is_product_repo(root: &Path, docs: &str) -> bool {
+    docs == "product"
+        || docs == "business"
+        || docs == "design"
+        || docs == "test"
+        || docs == "tests"
+        || root.join("product").is_dir()
+        || root.join("business").is_dir()
+        || root.join("design").is_dir()
+}
 
 static LINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#).unwrap());
@@ -395,9 +419,13 @@ fn fix(tree: &mut Tree) -> Vec<String> {
 
 fn check(tree: &Tree, files: &[String], o: &Options, r: &mut Report) {
     let prefix = format!("{}/", tree.docs);
+    let is_product = is_product_repo(&tree.root, &tree.docs);
     // 1. documentation outside docs/
     for f in files {
         if f.starts_with(&prefix) || o.allow.iter().any(|a| f.starts_with(a.as_str())) {
+            continue;
+        }
+        if is_product && PRODUCT_DOC_ROOTS.iter().any(|r| f.starts_with(r)) {
             continue;
         }
         let parts: Vec<&str> = f.split('/').collect();
@@ -451,9 +479,20 @@ fn check(tree: &Tree, files: &[String], o: &Options, r: &mut Report) {
             .replace_all(&FENCE.replace_all(&COMMENTS.replace_all(&text, ""), ""), "")
             .into_owned();
         let mut targets = Vec::new();
+        let is_template_source = f.contains("/templates/")
+            || f.starts_with("templates/")
+            || f.contains("/_templates/")
+            || basename(f).starts_with("TEMPLATE-")
+            || basename(f).ends_with("_TEMPLATE.md")
+            || f.contains("/examples/");
         for c in LINK.captures_iter(&text) {
             let t = &c[1];
-            if SCHEME.is_match(t) || t.starts_with('#') || t.starts_with('<') {
+            if SCHEME.is_match(t)
+                || t.starts_with('#')
+                || t.starts_with('<')
+                || t.contains('<')
+                || t.contains('{')
+            {
                 continue;
             }
             let t = t.split('#').next().unwrap_or("");
@@ -462,7 +501,9 @@ fn check(tree: &Tree, files: &[String], o: &Options, r: &mut Report) {
             }
             let resolved = util::normalize(&p.parent().unwrap().join(t));
             if !resolved.exists() && !resolves_via_base(&tree.root, f, t) {
-                r.errors.push(format!("{f}: broken link -> {t}"));
+                if !is_template_source {
+                    r.errors.push(format!("{f}: broken link -> {t}"));
+                }
             } else if resolved.extension().is_some_and(|e| e == "md") {
                 targets.push(util::rel(&tree.root, &resolved));
             }
@@ -546,10 +587,9 @@ pub fn main(
     i32::from(!r.errors.is_empty())
 }
 
-/// Knowledge templates (`kit/knowledge/base/…`, `kit/knowledge/stacks/<stack>/…`)
-/// are combined at import time: a stack overlays the base, and its `pack.map`
-/// brings in pages from the knowledge library. Their links may point at any of
-/// those, so resolve them against the combined project layout.
+/// Project scaffolds (`kit/knowledge/base/…`, `kit/knowledge/stacks/<stack>/…`)
+/// are combined at import time: a stack overlays the base. Their links may
+/// point at any of those, so resolve them against the combined project layout.
 fn resolves_via_base(root: &Path, file: &str, target: &str) -> bool {
     let (stacks, inner): (Vec<String>, &str) =
         if let Some(rest) = file.strip_prefix("kit/knowledge/stacks/") {
@@ -577,10 +617,6 @@ fn resolves_via_base(root: &Path, file: &str, target: &str) -> bool {
             .join(s)
             .join(&virt)
             .exists()
-            || crate::knowledge::pack_entries(root, s)
-                .unwrap_or_default()
-                .iter()
-                .any(|(dst, _)| *dst == virt)
     })
 }
 
@@ -677,10 +713,9 @@ mod tests {
                 .any(|e| e == "documentation outside docs/: NOTES.md")
         );
         assert!(
-            r.errors
+            !r.errors
                 .iter()
                 .any(|e| e == "docs/README.md: missing **Status:** header")
-                == false
         );
         fs::write(d.join("docs/b.md"), "# B\n\n**Status:** Active\n").unwrap();
         let stale = run(&opts(&d, false, false));

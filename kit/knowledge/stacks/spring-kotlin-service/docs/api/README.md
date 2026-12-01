@@ -3,8 +3,8 @@
 **Status:** Template
 **Last updated:** {{DATE}}
 
-This repository's contracts. The general rules are in
-[../knowledge/api/](../knowledge/api/README.md).
+This repository's contracts. Reusable REST/Event conventions live in
+[`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) (`shared/api/`).
 
 | Surface | File | Owner service |
 |---|---|---|

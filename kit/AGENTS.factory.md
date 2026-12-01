@@ -25,7 +25,7 @@ The factory needs these sections to exist in this file:
 - **Gates**: the lint, type-check, build and test commands, and which ones the
   module forbids (for example "no unit tests").
 - **Conventions**: architecture rules, living samples to copy, naming.
-- **Docs map**: which doc to read for which area.
+- **Docs map**: which doc to read for which area (`docs/README.md` for project truth, and the external [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) release link + stack folders mapped in `.factory/factory.yaml`).
 
 
 <!-- product-factory-entrypoints -->

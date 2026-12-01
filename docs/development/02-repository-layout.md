@@ -21,18 +21,17 @@ product-factory/
 │       ├── factory.yaml          descriptor template (COMP-005)
 │       ├── backlog.md            backlog template (COMP-006)
 │       └── dashboard.html        dashboard (COMP-006)
-│   └── knowledge/                project scaffolds (base/ + stacks/<name>/) and each stack's pack.map into docs/knowledge/ (COMP-018)
+│   └── knowledge/                project-only scaffolds (base/ + stacks/<name>/); reusable stack handbooks live in Mat-Agh/knowledge (COMP-018)
 ├── cli/                          ── the `pf` Rust CLI (COMP-015) ──
 │   ├── Cargo.toml, Cargo.lock
-│   └── src/                      main, guard, docs_map, diagrams, install, doctor, backup, dashboard, descriptor, rules, memory, util
+│   └── src/                      main, guard, docs_map, diagrams, install, doctor, backup, dashboard, descriptor, knowledge, rules, runtime, scan, util
 └── docs/                         ── all documentation ──
     ├── README.md                 home: start here, areas, rules, generated map
     ├── governance/               CONSTITUTION (COMP-013)
     ├── guide/                    operator handbook (+ examples/)
     ├── architecture/             overview, job lifecycle, sources
     ├── components/               COMP-NNN contracts
-    ├── knowledge/                development knowledge library by language and stack (COMP-018)
-    ├── development/              this handbook, CONTRIBUTING
+    ├── development/              this handbook, CONTRIBUTING (reusable stack handbooks in Mat-Agh/knowledge)
     ├── decisions/                ADR-NNN
     ├── status/                   CURRENT_STATE, IMPLEMENTATION_STATUS, ROADMAP, EVOLUTION_LOG
     ├── adapters/                 Hermes, Codex/Cursor/other (COMP-011)

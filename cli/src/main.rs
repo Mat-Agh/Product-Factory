@@ -242,9 +242,12 @@ enum InstallCmd {
 
 #[derive(Subcommand)]
 enum KnowledgeCmd {
-    /// List the available stack templates
-    Stacks,
-    /// Compare a repo with its stack's knowledge pack: missing files, files missing sections, numbering conflicts
+    /// List available stacks and their Mat-Agh/knowledge folder mappings
+    Stacks {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare a repo with its project scaffolds, legacy copies, and Mat-Agh/knowledge links
     Plan {
         #[arg(long)]
         root: Option<PathBuf>,
@@ -258,7 +261,7 @@ enum KnowledgeCmd {
         #[arg(long)]
         modules: bool,
     },
-    /// Import the knowledge pack: create missing files and append missing sections to existing ones (never overwrites)
+    /// Initialize missing project doc scaffolds and link Mat-Agh/knowledge (never creates docs/knowledge/)
     Init {
         #[arg(long)]
         root: Option<PathBuf>,
@@ -268,9 +271,32 @@ enum KnowledgeCmd {
         docs: Option<String>,
         #[arg(long)]
         modules: bool,
-        /// Only create missing files; do not append sections to existing files
+        /// Only create missing scaffold files; skip external link updates
         #[arg(long)]
         files_only: bool,
+    },
+    /// Sync project docs and external Mat-Agh/knowledge latest-release links, relocate project refs, and prune copied generic handbooks
+    Sync {
+        #[arg(long)]
+        root: Option<PathBuf>,
+        #[arg(long)]
+        stack: Option<String>,
+        #[arg(long)]
+        docs: Option<String>,
+        #[arg(long)]
+        modules: bool,
+        /// Pin a specific Mat-Agh/knowledge release tag instead of resolving latest
+        #[arg(long)]
+        tag: Option<String>,
+        /// Keep legacy copied docs/knowledge files instead of pruning generic handbooks
+        #[arg(long)]
+        keep_legacy: bool,
+        /// Report planned changes without modifying files
+        #[arg(long)]
+        dry_run: bool,
+        /// Resolve without querying GitHub (uses configured/default release tag)
+        #[arg(long)]
+        offline: bool,
     },
 }
 
@@ -424,12 +450,7 @@ fn run(cli: Cli) -> Result<i32, i32> {
             let source = kit_source(&cli.factory)?;
             let f = source.path();
             match action {
-                KnowledgeCmd::Stacks => {
-                    for s in knowledge::stacks(f) {
-                        println!("{s}");
-                    }
-                    0
-                }
+                KnowledgeCmd::Stacks { json } => knowledge::main_stacks(f, json),
                 KnowledgeCmd::Plan {
                     root,
                     stack,
@@ -443,6 +464,26 @@ fn run(cli: Cli) -> Result<i32, i32> {
                     modules,
                     files_only,
                 } => knowledge::main_plan(f, root, stack, docs, modules, true, files_only),
+                KnowledgeCmd::Sync {
+                    root,
+                    stack,
+                    docs,
+                    modules,
+                    tag,
+                    keep_legacy,
+                    dry_run,
+                    offline,
+                } => knowledge::main_sync(
+                    f,
+                    root,
+                    stack,
+                    docs,
+                    modules,
+                    tag,
+                    keep_legacy,
+                    dry_run,
+                    offline,
+                ),
             }
         }
         Cmd::Memory { root, json, action } => memory::main(root, json, action),

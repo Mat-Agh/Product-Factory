@@ -27,19 +27,22 @@ in a parent folder.
 
 ## Where knowledge goes
 
-- Truth lives in git. Durable team knowledge, such as a convention, a command, a
-  decision or a gotcha, goes into this repo's `AGENTS.md`, `docs/` or
-  `.claude/rules/`, through a factory job. Write it to auto memory only as a
-  short pointer.
+- Truth lives in git. Durable project facts, conventions, commands, decisions, or
+  gotchas belong in this repo's `AGENTS.md`, `docs/` (`CURRENT_STATE.md`,
+  `architecture/`, `decisions/`, `features/`, `reference/`, `history/`), or
+  `.claude/rules/`, through a factory job. Write auto memory only as a short pointer.
+- Reusable language, framework, testing, security, product, business, design,
+  and AI engineering standards live centrally in
+  [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) —
+  do not copy generic stack handbooks into `docs/knowledge/`.
 - Auto memory (`~/.claude/projects/…/memory/`) is a per-machine cache. Factory
   subagents never see it. When it holds team knowledge, propose promoting it with
   `/factory memory`.
 - Personal, machine-local preferences go in `CLAUDE.local.md`, which is
   gitignored.
-- Each repo keeps the knowledge structure of its stack: `CURRENT_STATE.md`,
-  `history/DEVELOPMENT_LOG.md`, the numbered handbook (`00`, `09`, `15`, `16` and
-  stack chapters), architecture, decisions, features and status. Keep it true in
-  every change (protocol: knowledge upkeep), and use `/factory knowledge`.
+- Keep project documentation synchronized in every change (protocol: project
+  documentation upkeep), and run `/factory knowledge` (`pf knowledge sync`) when
+  updating knowledge links or retiring legacy local handbooks.
 - Documentation lives under `docs/`, one folder per area, each with a README.
   After adding or moving a doc, run `pf docs-map --fix`.
 

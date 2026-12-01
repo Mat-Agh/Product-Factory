@@ -94,5 +94,16 @@ models:
   deep: sonnet                  # Claude Code model for deep roles (high effort). No Opus.
   build: sonnet                 # Claude Code model for build roles (medium effort)
   economy: haiku                # Claude Code model for economy/triage roles (low effort)
-  # codex_deep: <model-id>      # Optional. Defaults to the Codex session's model
-  # codex_build: <model-id>     # Optional. Effort is set independently of the model
+  cursor_coordinator: composer-2.5
+  cursor_tech_lead: grok-4.7-high
+  cursor_engineer: grok-4.7-medium
+  cursor_reviewer_code: grok-4.7-high
+  cursor_reviewer_security: grok-4.7-high
+  cursor_release: composer-2.5
+  cursor_subagent: composer-2.5
+
+# Shared engineering knowledge source (updated automatically by `pf knowledge sync`).
+knowledge:
+  repo: Mat-Agh/knowledge
+  release: v1.0.0
+  latest_url: https://github.com/Mat-Agh/knowledge/releases/latest

@@ -13,7 +13,7 @@ The factory uses semantic versions for production releases. A signed `vX.Y.Z` ta
 | MINOR | New lane, agent, lens, command, descriptor key with a default, script |
 | PATCH | Wording, checklists, bug fixes, docs |
 
-The current production release is [`v1.6.0`](https://github.com/Mat-Agh/product-factory/releases/tag/v1.6.0). It updates direct Fable AI (Claude) and DeepSeek provider routing, auxiliary pinning, and MoA optimization. See the [implementation status](../status/IMPLEMENTATION_STATUS.md) for verified features and remaining live runtime checks.
+The current production release is [`v3.0.0`](https://github.com/Mat-Agh/product-factory/releases/tag/v3.0.0). It extracts reusable development/stack knowledge into [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge), keeps managed repositories focused on project-only docs (`pf knowledge sync`, `pf docgen` under `docs/reference/`), and adds Cursor per-role reviewer model overrides (`models.cursor_reviewer_*`). See the [implementation status](../status/IMPLEMENTATION_STATUS.md) for verified features and live checks.
 
 ## Releasing the factory
 

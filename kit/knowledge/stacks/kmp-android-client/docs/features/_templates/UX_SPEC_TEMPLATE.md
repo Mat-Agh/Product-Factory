@@ -35,5 +35,4 @@ Screen-reader labels, focus order, large text, RTL ordering, copy keys per langu
 
 ## Acceptance
 
-The runtime checks from `docs/knowledge/ANDROID_ACCEPTANCE_TEST.md` that prove
-this spec, and the evidence to record.
+The runtime checks proving this spec against the repository's acceptance runbook and [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest) (`stacks/kotlin/client/acceptance.md`), and the evidence to record.

@@ -1,7 +1,0 @@
-# Base paths a product-docs repo does not need (it has no code handbook).
-docs/knowledge/00-engineering-principles.md
-docs/knowledge/09-tools-scripts-and-commands.md
-docs/knowledge/15-code-samples-index.md
-docs/knowledge/CICD.md
-docs/architecture/CONFORMANCE_LEDGER.md
-CONTRIBUTING.md

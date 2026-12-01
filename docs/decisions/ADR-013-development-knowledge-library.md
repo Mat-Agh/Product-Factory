@@ -1,8 +1,9 @@
 # ADR-013 — One development knowledge library, imported through stack packs
 
-**Status:** Accepted
+**Status:** Superseded by ADR-015
 **Date:** 2026-10-20
-**Last updated:** 2026-10-20
+**Last updated:** 2026-12-01
+**Superseded by:** [ADR-015](ADR-015-external-knowledge-repository.md)
 **Amends:** [ADR-012](ADR-012-knowledge-structure-per-stack.md)
 
 ## Context

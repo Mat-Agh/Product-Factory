@@ -1,8 +1,8 @@
 # Product Factory implementation status
 
 **Status:** Active audit record
-**Last updated:** 2026-11-20
-**Factory revision:** CLI 2.0.0 Product Factory v2 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
+**Last updated:** 2026-12-01
+**Factory revision:** CLI 3.0.0 Product Factory v3.0.0 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
 still open. Update it in the same commit as any change to a component or its
@@ -30,17 +30,17 @@ there is recorded evidence that it works.
 | [COMP-004](../components/COMP-004-guard-hook.md) Guard hook | yes (Rust) | unit + differential | `cargo test`: 73 policy cases; identical decisions and messages to the Python guard on 117 inputs; tested with and without `pf` on PATH | Observe it blocking inside a live Claude Code session |
 | [COMP-005](../components/COMP-005-project-descriptor.md) Descriptor | yes (schema v2) | unit | Parsed by `cli/src/descriptor.rs` with `profiles.enabled` evaluation | `/factory init` on a real repo |
 | [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | yes (local) | Standard 6 Kanban columns, Markdown status sections (`## Ready`, `## In Progress`, `## Done`), loopback dashboard with HEAD, OPTIONS, and CORS support | Observe live model-driven jobs |
-| [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | `--profile` flag support, `.factory/memory/` gitignored, direct model configuration without external proxies | Review Client and Front-End chapter conflicts |
+| [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | `--profile` flag support, `.factory/memory/` gitignored, direct model configuration without external proxies, Cursor `/factory` skill and `.cursor/rules/product-factory.mdc` install + user skill link | Review Client and Front-End chapter conflicts |
 | [COMP-008](../components/COMP-008-doctor.md) Doctor | yes (Rust) | yes | Machine, Factory and project checks healthy with CLI 2.0.0 | Run in updated projects |
 | [COMP-009](../components/COMP-009-backup-tools.md) Mirror and export | yes (Rust) | yes (local) | Bundle written, verified and cloned back; export against a scratch config | Add the first second-host mirror |
 | [COMP-010](../components/COMP-010-operator-profile.md) Operator profile | yes | n/a | Distilled from Hermes `USER.md`/`SOUL.md` | Keep current |
-| [COMP-011](../components/COMP-011-adapters.md) Adapters | Codex kit and manual adapters | partially | Direct provider execution (Anthropic, DeepSeek, local endpoints) without Honcho, Multica, or 9Router | Add DeepSeek credit and repeat live probes |
+| [COMP-011](../components/COMP-011-adapters.md) Adapters | Codex, Antigravity, Cursor kits and manual adapters | partially | Direct provider execution (Anthropic, DeepSeek, local endpoints) without Honcho, Multica, or 9Router; Cursor `/factory` skill + rule + agents generated | Add DeepSeek credit and repeat live probes |
 | [COMP-012](../components/COMP-012-docs-gate.md) Docs map | yes | yes | `pf docs-map --fix --strict` on this repo: every folder has a README, every doc reachable from `docs/README.md` | Run on a real product |
 | [COMP-014](../components/COMP-014-diagrams.md) Diagrams | yes | yes | Inline Mermaid blocks lint clean and parse with Mermaid CLI 11 | Confirm live rendering |
 | [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 2.0.0 with dynamic stage engine, brownfield scanner (`pf scan`), role memory CLI, and router-free provider execution; 42 Rust tests pass | Live end-to-end job |
 | [COMP-016](../components/COMP-016-session-integration.md) Session integration and memory | yes | partially | Local file role memory (`.factory/memory/<role>.md`) and auto-memory inspection | Observe a live Claude session routing through `/factory` |
 | [COMP-017](../components/COMP-017-adoption.md) Adoption | yes | partially | Brownfield repo ingestion (`pf scan` / `pf bootstrap`) and read-only audit | Run live delivery |
-| [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | partially | Per-stack library and pack maps covered by tests; living symbol inventory added | Review conflicts |
+| [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | yes (unit + sync tests) | External `Mat-Agh/knowledge` mapping for all 10 named stacks, `pf knowledge sync` relocation/pruning/link-rewriting, and `docs/reference/` living inventory | Run live migration across existing project workspaces |
 | [COMP-013](../components/COMP-013-constitution.md) Constitution | v2.0 | n/a | Active — v2.0 modular roles, token-efficient lanes, local file memory, non-blocking QA | Revisit after pilot retro |
 
 ## Knowledge capture evidence (2026-11-10)

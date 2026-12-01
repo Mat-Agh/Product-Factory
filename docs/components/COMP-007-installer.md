@@ -35,6 +35,7 @@ Claude Code's symlinks and operator profile keep working across updates.
 | `.claude/settings.json` → `attribution` | Set to hide AI attribution when `vcs.attribution: none` or `--no-ai-attribution` |
 | `.claude/hooks/factory-guard.py`, `.factory/docs-map.py` | Legacy Python files are removed if present |
 | `.codex/agents/factory-*.toml` and `.agents/skills/product-factory/SKILL.md` | Codex dispatch and skill. Existing unmanaged files at these paths cause an error |
+| `.cursor/skills/factory/SKILL.md`, `.cursor/rules/product-factory.mdc`, `.cursor/agents/factory-*.md` | Cursor `/factory` slash skill, always-on rule, and enabled role subagents |
 | `.factory/factory.yaml`, `.factory/backlog.md` | Created only if missing. The draft descriptor includes detected Git submodules, stack and docs roots |
 | `.factory/dashboard.html` | Overwritten |
 | `.factory/installed.lock` | Source URL, factory revision, UTC timestamp |
@@ -67,7 +68,8 @@ also trusts its shared project skill in Hermes.
 
 ## `user` writes
 
-- Symlinks for `skills/factory` and for each agent.
+- Symlinks for `skills/factory` and for each agent under `${CLAUDE_CONFIG_DIR:-~/.claude}`.
+- A symlink at `${CURSOR_CONFIG_DIR:-~/.cursor}/skills/factory` when the Cursor config directory exists.
 - An `@<factory>/docs/operator/USER.md` import in `CLAUDE.md`, added once.
 - With `--with-guard`, or when a legacy Python guard is already wired, the `pf
   guard` hook is merged into the user `settings.json`.

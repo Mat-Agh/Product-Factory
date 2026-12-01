@@ -24,6 +24,9 @@ next number. A reversed decision is marked `Superseded by ADR-NNN` and kept.
 | [010](ADR-010-session-behaviour-and-memory.md) | Sessions default to the factory; auto memory is promoted into git; module kits in workspaces | Accepted |
 | [011](ADR-011-adopt-existing-process.md) | Adopt an existing process: inventory, preserve, configure, then align | Accepted |
 | [012](ADR-012-knowledge-structure-per-stack.md) | One knowledge structure per stack | Accepted |
+| [013](ADR-013-development-knowledge-library.md) | One development knowledge library, imported through stack packs | Superseded by [ADR-015](ADR-015-external-knowledge-repository.md) |
+| [014](ADR-014-inline-mermaid-diagrams.md) | Inline Mermaid diagrams checked in CI | Accepted |
+| [015](ADR-015-external-knowledge-repository.md) | Central public `Mat-Agh/knowledge` repository and project-only repository docs | Accepted |
 
 ## Template
 
@@ -60,4 +63,5 @@ next number. A reversed decision is marked `Superseded by ADR-NNN` and kept.
   - [ADR-012 — One knowledge structure per stack](ADR-012-knowledge-structure-per-stack.md)
   - [ADR-013 — One development knowledge library, imported through stack packs](ADR-013-development-knowledge-library.md)
   - [ADR-014 — Inline Mermaid diagrams instead of rendered images](ADR-014-inline-mermaid-diagrams.md)
+  - [ADR-015 — Central public knowledge repository and project-only repository docs](ADR-015-external-knowledge-repository.md)
 <!-- documentation-routing:end -->

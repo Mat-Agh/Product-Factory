@@ -305,6 +305,8 @@ fn install_runtimes(
         ".claude/skills/factory/protocol.md",
         ".claude/skills/factory/CONSTITUTION.md",
         ".claude/skills/factory.pre-factory",
+        ".cursor/skills/factory/SKILL.md",
+        ".cursor/rules/product-factory.mdc",
         RULE,
     ];
     for relative in paths
@@ -323,7 +325,7 @@ fn install_runtimes(
         }
     }
     install_entrypoints(factory, root)?;
-    runtime::install_shared(factory, root, &roles)?;
+    runtime::install_shared(factory, root, &roles, d)?;
     install_claude_kit(
         factory,
         root,
@@ -631,7 +633,11 @@ pub fn project(
     };
     graph::install(&root);
     if descriptor::find(&root).is_some_and(|d| d.multi_repo()) {
-        say("multi-repo workspace: keeping stack knowledge in child repositories");
+        say("multi-repo workspace: keeping stack references in child repositories");
+        let t = knowledge::target(&root, Some("workspace-router"), None);
+        let offline = std::env::var("PRODUCT_FACTORY_OFFLINE").is_ok();
+        let rel = knowledge::resolve_release(&root, None, offline);
+        let _ = knowledge::sync_external_links(&root, &t, &rel, false);
         prepare_docs_map(&root, "docs");
     } else {
         prepare_knowledge(factory, &root);
@@ -665,32 +671,63 @@ pub fn project(
 
 fn prepare_knowledge(factory: &Path, root: &Path) {
     let t = knowledge::target(root, None, None);
+    let offline = std::env::var("PRODUCT_FACTORY_OFFLINE").is_ok();
+    let release = knowledge::resolve_release(root, None, offline);
+
+    if t.stack == "product-docs" {
+        if let Ok(updated) = knowledge::sync_external_links(root, &t, &release, false)
+            && !updated.is_empty()
+        {
+            say(format!(
+                "linked {} ({}) into {} ({})",
+                release.repo,
+                release.tag,
+                updated.join(", "),
+                root.display()
+            ));
+        }
+        say("preserved the Product repository's own documentation map and atlas stamps");
+        return;
+    }
+
     match knowledge::plan(factory, &t) {
-        Ok(plan) if !plan.conflicts.is_empty() => warn(format!(
-            "{} has {} handbook numbering conflict(s); review pf knowledge plan before importing",
-            root.display(),
-            plan.conflicts.len()
-        )),
         Ok(plan) => {
-            if !plan.missing.is_empty() {
-                match knowledge::init(factory, &t, true) {
-                    Ok(applied) => say(format!(
-                        "prepared {} missing {} documentation files in {}",
-                        applied.created.len(),
-                        t.stack,
-                        root.display()
-                    )),
+            if !plan.relocate.is_empty() || !plan.prune_legacy.is_empty() {
+                warn(format!(
+                    "{} still has {} project reference(s) and {} copied generic handbook(s) under docs/knowledge/; run pf knowledge sync --modules",
+                    root.display(),
+                    plan.relocate.len(),
+                    plan.prune_legacy.len()
+                ));
+            }
+            if !plan.missing.is_empty() || !plan.missing_external_links.is_empty() {
+                match knowledge::init(factory, &t, false) {
+                    Ok(applied) => {
+                        if !applied.created.is_empty() {
+                            say(format!(
+                                "prepared {} missing {} documentation files in {}",
+                                applied.created.len(),
+                                t.stack,
+                                root.display()
+                            ));
+                        }
+                        if !applied.linked.is_empty() {
+                            say(format!(
+                                "linked {} ({}) into {} ({})",
+                                release.repo,
+                                release.tag,
+                                applied.linked.join(", "),
+                                root.display()
+                            ));
+                        }
+                    }
                     Err(e) => warn(format!("knowledge preparation for {}: {e}", root.display())),
                 }
             }
         }
         Err(e) => warn(format!("knowledge plan for {}: {e}", root.display())),
     }
-    if t.stack == "product-docs" {
-        say("preserved the Product repository's own documentation map and atlas stamps");
-    } else {
-        prepare_docs_map(root, &t.docs_root);
-    }
+    prepare_docs_map(root, &t.docs_root);
 }
 
 fn prepare_docs_map(root: &Path, docs: &str) {
@@ -791,6 +828,19 @@ pub fn user(factory: &Path, with_guard: bool) -> i32 {
         "linked /factory skill and agents (they follow 'git pull' in {})",
         factory.display()
     ));
+
+    let cursor = util::cursor_home();
+    if cursor.is_dir() {
+        let _ = fs::create_dir_all(cursor.join("skills"));
+        link(
+            &kit.join(".claude/skills/factory"),
+            &cursor.join("skills/factory"),
+        );
+        say(format!(
+            "linked /factory skill into {}",
+            cursor.join("skills/factory").display()
+        ));
+    }
 
     let claude_md = home.join("CLAUDE.md");
     let line = format!("@{}", factory.join("docs/operator/USER.md").display());

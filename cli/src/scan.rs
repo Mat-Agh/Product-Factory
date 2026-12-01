@@ -426,13 +426,8 @@ fn parse_fn(line: &str, prefix: &str) -> (String, String, String) {
 
 pub fn generate_docs(report: &ScanReport) -> Result<(), String> {
     let docs = report.root.join("docs");
-    let knowledge = if docs.join("knowledge").is_dir() || !docs.join("development").is_dir() {
-        docs.join("knowledge")
-    } else {
-        docs.join("development")
-    };
-    let ref_dir = knowledge.join("reference");
-    let api_dir = knowledge.join("api");
+    let ref_dir = docs.join("reference");
+    let api_dir = docs.join("api");
     let status = docs.join("status");
     let prd_dir = docs.join("product").join("PRD");
     let arch_dir = docs.join("architecture");
@@ -476,24 +471,24 @@ pub fn generate_docs(report: &ScanReport) -> Result<(), String> {
             callers_str
         ));
     }
-    ref_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Reference](README.md)\n- Documentation home: [Product Factory documentation](../../README.md)\n- Agent guide: [AGENTS.md](../../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
+    ref_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Reference](README.md)\n- Documentation home: [Product Factory documentation](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
     crate::job::atomic_write(&ref_dir.join("symbol-inventory.md"), &ref_md)?;
 
     // Reference README.md
-    let ref_readme = "# Reference\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nLiving code symbol inventory and API references.\n\n## Documents\n\n- [symbol-inventory.md](symbol-inventory.md)\n\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Knowledge](../README.md)\n- Documentation home: [Product Factory documentation](../../README.md)\n- Agent guide: [AGENTS.md](../../../AGENTS.md)\n<!-- documentation-routing:end -->\n";
+    let ref_readme = "# Reference\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nLiving code symbol inventory, verified tools, and canonical project code samples.\n\n## Documents\n\n- [symbol-inventory.md](symbol-inventory.md)\n\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Documentation home](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n";
     crate::job::atomic_write(&ref_dir.join("README.md"), ref_readme)?;
 
     // API README.md and contracts
-    let api_readme = "# API and Contracts Reference\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nLiving API schemas, endpoint contracts, and public interface definitions.\n\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Knowledge](../README.md)\n- Documentation home: [Product Factory documentation](../../README.md)\n- Agent guide: [AGENTS.md](../../../AGENTS.md)\n<!-- documentation-routing:end -->\n";
+    let api_readme = "# API and Contracts Reference\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nLiving API schemas, endpoint contracts, and public interface definitions.\n\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Documentation home](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n";
     if !api_dir.join("README.md").exists() {
         crate::job::atomic_write(&api_dir.join("README.md"), api_readme)?;
     }
 
-    // 2. Tools: 09-tools-scripts-and-commands.md (if not exists)
-    let tools_path = knowledge.join("09-tools-scripts-and-commands.md");
+    // 2. Tools: tools-and-commands.md (if not exists)
+    let tools_path = ref_dir.join("tools-and-commands.md");
     if !tools_path.exists() {
         let mut tools_md = String::from(
-            "# 09 — Tools, scripts, and commands\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nVerified development, build, test, and lint commands extracted from the codebase.\n\n## Verified Commands\n\n| Purpose | Command | Stack |\n|---|---|---|\n",
+            "# Tools, scripts, and commands\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nVerified development, build, test, and lint commands extracted from the codebase.\n\n## Verified Commands\n\n| Purpose | Command | Stack |\n|---|---|---|\n",
         );
         for (desc, cmd) in &report.build_commands {
             tools_md.push_str(&format!("| {} | `{}` | Build |\n", desc, cmd));
@@ -504,15 +499,15 @@ pub fn generate_docs(report: &ScanReport) -> Result<(), String> {
         for (desc, cmd) in &report.lint_commands {
             tools_md.push_str(&format!("| {} | `{}` | Lint |\n", desc, cmd));
         }
-        tools_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Knowledge](README.md)\n- Documentation home: [Product Factory documentation](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
+        tools_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Reference](README.md)\n- Documentation home: [Product Factory documentation](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
         crate::job::atomic_write(&tools_path, &tools_md)?;
     }
 
-    // 3. Samples: 15-code-samples-index.md (if not exists)
-    let samples_path = knowledge.join("15-code-samples-index.md");
+    // 3. Samples: code-samples-index.md (if not exists)
+    let samples_path = ref_dir.join("code-samples-index.md");
     if !samples_path.exists() {
         let mut samples_md = String::from(
-            "# 15 — Code samples index\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nIndex of canonical patterns, test fixtures, and living samples in this codebase.\n\n## Canonical Samples\n\n| Category | File | Description |\n|---|---|---|\n",
+            "# Code samples index\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nIndex of canonical patterns, test fixtures, and living samples in this codebase.\n\n## Canonical Samples\n\n| Category | File | Description |\n|---|---|---|\n",
         );
         for file in &report.sample_files {
             samples_md.push_str(&format!(
@@ -520,9 +515,20 @@ pub fn generate_docs(report: &ScanReport) -> Result<(), String> {
                 file
             ));
         }
-        samples_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Knowledge](README.md)\n- Documentation home: [Product Factory documentation](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
+        samples_md.push_str("\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Reference](README.md)\n- Documentation home: [Product Factory documentation](../README.md)\n- Agent guide: [AGENTS.md](../../AGENTS.md)\n<!-- documentation-routing:end -->\n");
         crate::job::atomic_write(&samples_path, &samples_md)?;
     }
+
+    // 4. Ensure docs/README.md exists and links external Mat-Agh/knowledge
+    let docs_readme = docs.join("README.md");
+    if !docs_readme.exists() {
+        let starter = "# Documentation\n\n**Status:** Active\n**Last updated:** 2026-11-19\n\nProject-specific architecture, decisions, features, and reference documentation.\n\n## Start here\n\n- [Reference](reference/README.md)\n- [Architecture](architecture/README.md)\n- [Decisions](decisions/README.md)\n";
+        crate::job::atomic_write(&docs_readme, starter)?;
+    }
+    let t = crate::knowledge::target(&report.root, None, None);
+    let offline = std::env::var("PRODUCT_FACTORY_OFFLINE").is_ok();
+    let rel = crate::knowledge::resolve_release(&report.root, None, offline);
+    let _ = crate::knowledge::sync_external_links(&report.root, &t, &rel, false);
 
     // 4. Ensure PRD, Architecture, and Decisions starter READMEs exist
     let prd_readme = "# Product Requirements Documents (PRD)\n\n**Status:** Active\n**Last updated:** 2026-11-18\n\nProduct feature requirements and user specifications.\n\n<!-- documentation-routing:start -->\n## Documentation routing\n\n- Parent: [Product](../README.md)\n- Documentation home: [Product Factory documentation](../../README.md)\n- Agent guide: [AGENTS.md](../../../AGENTS.md)\n<!-- documentation-routing:end -->\n";
@@ -567,7 +573,7 @@ pub fn main(root: Option<PathBuf>, write: bool) -> i32 {
                 match generate_docs(&report) {
                     Ok(()) => {
                         println!(
-                            "Generated living documentation under docs/knowledge/reference/ and updated project handbooks."
+                            "Generated living documentation under docs/reference/ and linked external Mat-Agh/knowledge."
                         );
                     }
                     Err(e) => {

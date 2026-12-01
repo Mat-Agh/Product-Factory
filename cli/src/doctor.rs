@@ -132,6 +132,17 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
         "user-level /factory linked",
         "user-level not linked (pf install user)",
     );
+    let cursor = util::cursor_home();
+    if cursor.is_dir() {
+        d.soft(
+            cursor
+                .join("skills/factory")
+                .symlink_metadata()
+                .is_ok_and(|m| m.file_type().is_symlink()),
+            "Cursor user-level /factory linked",
+            "Cursor user-level /factory not linked (pf install user)",
+        );
+    }
 
     if let Some(p) = project {
         let p = util::absolute(p);
@@ -238,7 +249,7 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
         match runtime::stale_shared(factory, &p, &routing) {
             Ok(files) => d.check(
                 files.is_empty(),
-                "Shared skill and Codex/Antigravity roles match the kit",
+                "Shared skill and Codex/Antigravity/Cursor files match the kit",
                 format!(
                     "{} runtime files missing or stale (pf install project)",
                     files.len()
@@ -334,11 +345,20 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
             let t = knowledge::target(r, None, None);
             if let Ok(kp) = knowledge::plan(factory, &t) {
                 let shown = util::rel(&p, r);
-                let gaps = kp.present.iter().filter(|x| !x.gaps.is_empty()).count();
                 d.soft(
-                    kp.missing.is_empty() && kp.conflicts.is_empty() && gaps == 0,
-                    format!("knowledge structure complete ({shown}, {} stack)", t.stack),
-                    format!("knowledge ({shown}, {} stack): {} missing, {gaps} missing sections, {} numbering conflicts (pf knowledge plan --root {shown})", t.stack, kp.missing.len(), kp.conflicts.len()),
+                    kp.missing.is_empty()
+                        && kp.relocate.is_empty()
+                        && kp.prune_legacy.is_empty()
+                        && kp.missing_external_links.is_empty(),
+                    format!("project docs and external knowledge links ready ({shown}, {} stack)", t.stack),
+                    format!(
+                        "knowledge ({shown}, {} stack): {} missing scaffolds, {} relocations, {} legacy handbooks, {} missing links (pf knowledge sync --root {shown})",
+                        t.stack,
+                        kp.missing.len(),
+                        kp.relocate.len(),
+                        kp.prune_legacy.len(),
+                        kp.missing_external_links.len()
+                    ),
                 );
             }
         }

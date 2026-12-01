@@ -674,26 +674,28 @@ pub fn audit(factory: &Path, root: &Path) -> (Vec<Finding>, Value) {
         }
     }
 
-    // 10. Knowledge structure for the module's stack.
+    // 10. Project documentation & external knowledge links for the module's stack.
     let t = crate::knowledge::target(root, None, None);
-    if let Ok(p) = crate::knowledge::plan(factory, &t) {
-        let gaps = p.present.iter().filter(|x| !x.gaps.is_empty()).count();
-        if !p.missing.is_empty() || !p.conflicts.is_empty() || gaps > 0 {
-            add(
-                Severity::Warn,
-                "knowledge",
-                format!(
-                    "knowledge structure ({} stack, {}/): {} present, {} missing, {} missing sections, {} numbering conflicts",
-                    t.stack,
-                    t.docs_root,
-                    p.present.len(),
-                    p.missing.len(),
-                    gaps,
-                    p.conflicts.len()
-                ),
-                "Initialize: pf knowledge plan shows the gaps; pf knowledge init imports missing files and appends missing sections for review (never overwrites); then adapt them in a docs job.",
-            );
-        }
+    if let Ok(p) = crate::knowledge::plan(factory, &t)
+        && (!p.missing.is_empty()
+            || !p.relocate.is_empty()
+            || !p.prune_legacy.is_empty()
+            || !p.missing_external_links.is_empty())
+    {
+        add(
+            Severity::Warn,
+            "knowledge",
+            format!(
+                "project docs ({} stack, {}/): {} missing scaffolds, {} relocations, {} legacy handbooks, {} missing external links",
+                t.stack,
+                t.docs_root,
+                p.missing.len(),
+                p.relocate.len(),
+                p.prune_legacy.len(),
+                p.missing_external_links.len()
+            ),
+            "Run pf knowledge sync --modules (or pf knowledge plan) to wire Mat-Agh/knowledge latest-release links and prune copied generic handbooks without losing project references.",
+        );
     }
 
     // 11. Factory state.

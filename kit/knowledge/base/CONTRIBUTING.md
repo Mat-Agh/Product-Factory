@@ -3,18 +3,19 @@
 **Status:** Active
 **Last updated:** {{DATE}}
 
-This must match the hooks and CI exactly. The pipeline contract is in
-[docs/knowledge/CICD.md](docs/knowledge/CICD.md).
+This must match the hooks and CI conventions for **{{MODULE}}**. Check
+`AGENTS.md` and `docs/README.md` (and `docs/CICD.md` if present), plus
+shared CI/CD rules in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge/releases/latest).
 
 ## Branches
 
-Branch from the integration branch with a name that matches the branch rule in
-`CICD.md`. One change per branch.
+Branch from the integration branch with a name that matches the repository's
+branch rule. One change per branch.
 
 ## Commits
 
-Follow the commit convention in `CICD.md`. Commit messages describe what changed
-and why. Never bypass hooks (`--no-verify`, skip variables).
+Follow the commit convention for this repository. Commit messages describe what
+changed and why. Never bypass hooks (`--no-verify`, skip variables).
 
 ## Review and merge
 
@@ -23,7 +24,7 @@ a human approval. Humans merge, tag, release and deploy.
 
 ## Before opening a change
 
-- [ ] The quality gates in `docs/knowledge/09-tools-scripts-and-commands.md` pass
+- [ ] Quality gates from `AGENTS.md` / `.factory/factory.yaml` pass
 - [ ] Contracts (API, events, schema) updated with the behaviour
 - [ ] Docs updated: the feature doc, `docs/features/IMPLEMENTATION_STATUS.md`,
       `CURRENT_STATE.md` when what the repo contains changed

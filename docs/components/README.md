@@ -58,5 +58,5 @@ in `IMPLEMENTATION_STATUS.md`, and a route in the
   - [COMP-015 — `pf` CLI](COMP-015-pf-cli.md)
   - [COMP-016 — Project session integration and memory](COMP-016-session-integration.md)
   - [COMP-017 — Adoption of an existing project](COMP-017-adoption.md)
-  - [COMP-018 — Knowledge structure per stack](COMP-018-knowledge-structure.md)
+  - [COMP-018 — External knowledge mapping and project docs structure](COMP-018-knowledge-structure.md)
 <!-- documentation-routing:end -->

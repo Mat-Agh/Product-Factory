@@ -118,11 +118,12 @@ mod tests {
         assert!(installed.contains(&format!("source: {SOURCE_URL}")));
         assert!(installed.contains("revision: bundle-"));
         let target = crate::knowledge::target(&app, None, None);
-        crate::knowledge::init(&path, &target, true).unwrap();
-        assert!(
-            app.join("docs/knowledge/00-engineering-principles.md")
-                .is_file()
-        );
+        crate::knowledge::init_with_options(&path, &target, false, Some("v1.0.0"), true).unwrap();
+        assert!(app.join("CURRENT_STATE.md").is_file());
+        assert!(app.join("docs/README.md").is_file());
+        assert!(!app.join("docs/knowledge").exists());
+        let readme = fs::read_to_string(app.join("docs/README.md")).unwrap();
+        assert!(readme.contains("Mat-Agh/knowledge"));
         assert!(!path.join("docs/operator/USER.md").exists());
         drop(source);
         assert!(!path.exists());

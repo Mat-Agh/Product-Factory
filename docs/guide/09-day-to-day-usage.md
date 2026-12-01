@@ -66,6 +66,7 @@ that host:
 | Host | How to start a job |
 |---|---|
 | Claude Code | `/factory <request>` |
+| Cursor | `/factory <request>` (or `/factory add <task>`, `/factory next`) |
 | Codex | `$product-factory <request>` |
 | Hermes or Gemini CLI | Ask the agent to use the installed Product Factory project skill for the request; for the exact Hermes launch and prompts, see [guide 08](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) |
 | Antigravity | Use its installed Factory skill and roles |

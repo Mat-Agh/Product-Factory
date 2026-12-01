@@ -1,10 +1,31 @@
 # Evolution log
 
 **Status:** Active — append-only
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-01
 
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
+
+## 2026-12-01 — Product Factory v3.0.0: Central `Mat-Agh/knowledge` repository, `pf knowledge sync`, and Cursor reviewer parity
+
+- **Extracted reusable knowledge to `Mat-Agh/knowledge`:** Removed bundled `docs/knowledge/` and per-stack `pack.map` copies from `Mat/Factory` and `kit/knowledge/`. Reusable stack handbooks (`product`, `business`, `design`, `test`, `kotlin`, `php`, `javascript`, `python`, `rust`, `ai`), shared foundations (`principles`, `api`, `security`, `cicd`), contribution guides, templates, and skill authoring templates now live publicly in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge) (`v1.0.0`).
+- **Project-only documentation & `pf knowledge sync`:** Rewrote `cli/src/knowledge.rs` and updated `cli/src/scan.rs`, `cli/src/install.rs`, `cli/src/audit.rs`, `cli/src/doctor.rs`, `cli/src/discovery.rs`, `cli/src/docs_map.rs`, `cli/src/main.rs`, and `cli/build.rs`. `pf docgen` / `pf scan --write` now generate living symbol inventories, tools, and code-sample indexes under `docs/reference/`. `pf knowledge sync` resolves the latest `Mat-Agh/knowledge` release tag, scaffolds missing project docs, relocates project-specific files (`reference/*`, `09-tools*`, `15-code-samples*`, `DEV_SETUP*`, `CICD.md`, `ANDROID_ACCEPTANCE_TEST.md`, custom notes) to `docs/` / `docs/reference/`, prunes legacy copied generic handbooks safely, rewrites internal links, and updates `docs/README.md`, `AGENTS.md`, and `.factory/factory.yaml`.
+- **Cursor per-role reviewer model overrides & coordinator table:** Updated `cli/src/runtime.rs` and `kit/.factory/factory.yaml` to support `models.cursor_reviewer_{code,security,ui,ux}` and dynamic role/lens tables inside generated `.cursor/agents/factory-coordinator.md`.
+- **Recorded ADR-015:** Added [ADR-015](../decisions/ADR-015-external-knowledge-repository.md) superseding ADR-013.
+
+## 2026-11-27 — Native Cursor `/factory` skill, always-on rule, and corrected CLI dispatch
+
+- **Cursor `/factory` skill and always-on rule:** Updated `cli/src/runtime.rs` so `pf install project` and `pf install module` generate `.cursor/skills/factory/SKILL.md` (`name: factory`) and `.cursor/rules/product-factory.mdc` (`alwaysApply: true`), making `/factory` discoverable in Cursor's slash menu alongside `.cursor/agents/factory-*.md`.
+- **User-level Cursor skill linking & Doctor checks:** Updated `cli/src/util.rs`, `cli/src/install.rs`, and `cli/src/doctor.rs` so `pf install user` symlinks `~/.cursor/skills/factory` (when `~/.cursor` exists) and `pf doctor` verifies it.
+- **Removed invalid CLI calls from Cursor coordinator:** Replaced non-existent `pf job start` / `pf backlog` references in `cursor_coordinator` (`cli/src/runtime.rs`) and `kit/.cursor/agents/factory-coordinator.md` with real `pf job claim`, `pf job prepare`, `pf job advance`, `pf job finish`, and `.factory/backlog.md` instructions.
+
+## 2026-11-23 — Product Factory v2.1: Updated Product Repo Architecture, Templates, and Cursor Operational Support
+
+- **Product Repository Architecture & Domain Structure:** Synchronized Factory's product repository architecture documentation with the latest `develop` branch of the product repository (`Daria-Connect-Product`). Documented the three temporal horizons (Future: `lab/`, Next: `planning/`, Now: Specification folders `foundation/`, `model/`, `requirements/`, `features/`, `catalog/`, `scenarios/`, `architecture/`, `data/`), top-level domain separation (`business/`, `product/`, `design/`, `development/`, `templates/`, `tools/`), shared domain skeletons, and naming/ID conventions (`PRD-NNN`, `FEAT-XNN`, `SCN-NNN`, `PRV-*`, `<table>.md`, `ADR-NNN`, `BD-NNN`, `PKG-*`, `SPRINT-YYYY-NN`).
+- **Complete Document Template Library:** Imported the full set of 24 document templates and reference examples into `kit/knowledge/stacks/product-docs/templates/` (`TEMPLATE-prd.md`, `TEMPLATE-feature-spec.md`, `TEMPLATE-adr.md`, `TEMPLATE-scenario.md`, `TEMPLATE-data-entity.md`, `TEMPLATE-provider.md`, etc.).
+- **Docs Map Gate Support for Templates:** Updated `cli/src/docs_map.rs` to recognize template sources and template placeholder tokens (`<...>`, `{...}`) during link validation, allowing templates to serve as blueprints without triggering false positive link breaks.
+- **Cursor Operational Bring-up:** Configured available MCPs across Claude into Cursor (`GitLab`, `github`, `playwright`, `serena`, `figma`, `gitkraken`, `MCP_DOCKER`), established Cursor skills for `/factory` orchestration, synchronized project/role memories from Claude, and added comprehensive Cursor rule instructions for Product Factory task management and workflows.
+- **CLI 2.1.0 Release:** Released `pf` CLI v2.1.0 and installed across workspace and project targets. All 42 tests passing, Clippy clean, rustfmt clean, 80/80 guard policy cases, 160 documents checked and clean, 33 Mermaid blocks valid.
 
 ## 2026-11-20 — Dashboard CORS, HEAD, and OPTIONS support with multi-port loopback availability
 

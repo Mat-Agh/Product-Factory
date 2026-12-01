@@ -103,15 +103,16 @@ scope is a subdirectory.
    docs paths, gates, surfaces and escalation paths.
 2. Local role memory `.factory/memory/<role>.md`. Read operational gotchas,
    fragile hotspots, past review rejections, and promotion candidates.
-3. The owning module's `AGENTS.md` (or `CLAUDE.md`), and route through
-   `docs/knowledge/16-documentation-link-map.md` rather than exhaustive,
-   token-wasting directory tree globbing. In monorepos/workspaces, read upstream
-   contract docs across sibling modules using the workspace descriptor.
+3. The owning module's `AGENTS.md` (or `CLAUDE.md`) and `docs/README.md`, then
+   the mapped stack folders under `Mat-Agh/knowledge` (latest release linked in
+   `docs/README.md` / `.factory/factory.yaml`) rather than exhaustive directory globbing.
+   In monorepos/workspaces, read upstream contract docs across sibling modules using
+   the workspace descriptor.
 4. The job artifacts that come before your stage, such as `triage.md`,
    `spec.md`, `design.md` or `plan.md`. Do not summarize or duplicate them;
    extract only the constraints and decisions relevant to your stage.
-5. The living symbol inventory (`docs/development/reference/symbol-inventory.md`
-   or `docs/development/api/`) and the code you touch, found by searching. Do
+5. The living symbol inventory (`docs/reference/symbol-inventory.md`
+   or `docs/api/`) and the code you touch, found by searching. Do
    not guess names.
 
 Use the docs-first tier from `triage.md`. `trivial` means read only what the
@@ -151,23 +152,23 @@ docs. Never read whole `docs/` trees.
   own routing convention. For Factory-format maps, run
   `pf docs-map --root <worktree> --docs <docs_root> --fix`. Commit the link
   updates with the change.
-- **Knowledge upkeep.** Every repo keeps the knowledge structure of its stack
-  (`pf knowledge plan`), under the descriptor's `docs_root`. Keep it true in the
-  same branch as your change:
+- **Project documentation upkeep.** Every repo keeps project-specific truth
+  under the descriptor's `docs_root` (while reusable stack handbooks live in
+  `Mat-Agh/knowledge`, synced via `pf knowledge sync`). Keep project docs true
+  in the same branch as your change:
 
   | When you… | Update |
   |---|---|
   | change what the repo contains, ships or depends on | `CURRENT_STATE.md` |
   | finish any change that will merge | one dated entry at the top of `history/DEVELOPMENT_LOG.md` (date, job id, summary, links) |
-  | add or change a command, script, tool or version | `development/09-tools-scripts-and-commands.md` |
-  | introduce or change a canonical pattern | `development/15-code-samples-index.md` (and the living sample it points to) |
-  | change or introduce functions, classes, structs or public contracts | living symbol inventory under `docs/development/reference/symbol-inventory.md` or `docs/development/api/` |
-  | add, upgrade or remove a dependency | the stack's library-stack chapter |
-  | change a convention or invariant | `development/00-engineering-principles.md` and the matching stack chapter |
+  | add or change a command, script, tool or dependency | `AGENTS.md` / `docs/reference/tools-and-commands.md` |
+  | introduce or change a canonical project pattern | `docs/reference/code-samples-index.md` (and the living sample it points to) |
+  | change or introduce functions, classes, structs or public contracts | living symbol inventory under `docs/reference/symbol-inventory.md` or `docs/api/` |
+  | discover a reusable stack-wide convention or gotcha | record a shared candidate in the job artifact for upstream addition to `Mat-Agh/knowledge` |
   | change a feature's status | `features/IMPLEMENTATION_STATUS.md` (link the evidence) |
   | make a decision that outlives the job | a new `decisions/ADR-NNN-*.md` |
   | knowingly deviate from a principle | `architecture/CONFORMANCE_LEDGER.md` |
-  | add, move or rename docs | the area README and the link map (`16-…`); then `pf docs-map --fix` if the repo uses the factory's routing format |
+  | add, move or rename docs | the area `README.md` and `docs/README.md`; then `pf docs-map --fix` if the repo uses the factory's routing format |
 
 - The repo's git hooks, CI checks and conventions are its gates. Pass them; never
   bypass them (`--no-verify`, `core.hooksPath` overrides, `*SKIP*` or `HUSKY=0`

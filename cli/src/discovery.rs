@@ -33,8 +33,10 @@ fn stack(root: &Path, web_workspace: bool) -> &'static str {
         && gradle.contains("kotlin")
     {
         "spring-kotlin-service"
-    } else if regular_file(&root.join("package.json"))
-        && (web_workspace
+    } else if gradle.contains("kotlin") {
+        "kotlin"
+    } else if regular_file(&root.join("package.json")) {
+        if web_workspace
             || regular_file(&root.join("tsconfig.json"))
             || fs::read_to_string(root.join("package.json")).is_ok_and(|s| {
                 serde_json::from_str::<serde_json::Value>(&s).is_ok_and(|v| {
@@ -42,11 +44,24 @@ fn stack(root: &Path, web_workspace: bool) -> &'static str {
                         .iter()
                         .any(|key| v[key].get("typescript").is_some())
                 })
-            }))
+            })
+        {
+            "typescript-web"
+        } else {
+            "javascript"
+        }
+    } else if regular_file(&root.join("pyproject.toml"))
+        || regular_file(&root.join("requirements.txt"))
+        || regular_file(&root.join("setup.py"))
     {
-        "typescript-web"
+        "python"
+    } else if regular_file(&root.join("Cargo.toml")) {
+        "rust"
+    } else if regular_file(&root.join("composer.json")) {
+        "php"
     } else if regular_file(&root.join("product/README.md"))
-        && regular_file(&root.join("development/README.md"))
+        || regular_file(&root.join("business/README.md"))
+        || regular_file(&root.join("design/README.md"))
     {
         "product-docs"
     } else {
@@ -55,8 +70,16 @@ fn stack(root: &Path, web_workspace: bool) -> &'static str {
 }
 
 pub fn docs_root(root: &Path, stack: &str) -> &'static str {
-    if stack == "product-docs" && root.join("product").is_dir() {
-        "product"
+    if stack == "product-docs" {
+        if root.join("product").is_dir() {
+            "product"
+        } else if root.join("business").is_dir() {
+            "business"
+        } else if root.join("design").is_dir() {
+            "design"
+        } else {
+            "docs"
+        }
     } else if root.join("doc").is_dir() && !root.join("docs").is_dir() {
         "doc"
     } else {
@@ -117,7 +140,7 @@ fn workspace_has_typescript(root: &Path, files: &[String]) -> bool {
 
 pub fn infer_stack(root: &Path) -> &'static str {
     let detected = stack(root, false);
-    if detected == "generic" && regular_file(&root.join("package.json")) {
+    if matches!(detected, "generic" | "javascript") && regular_file(&root.join("package.json")) {
         return stack(root, workspace_has_typescript(root, &project_files(root)));
     }
     detected
@@ -225,7 +248,9 @@ fn discover(root: &Path, roots: &mut BTreeSet<PathBuf>, missing: &mut Vec<PathBu
             .iter()
             .rev()
             .find(|(p, _)| module.starts_with(p))
-            .is_some_and(|(_, parent)| *parent == stack);
+            .is_some_and(|(_, parent)| {
+                *parent == stack || (*parent == "typescript-web" && stack == "javascript")
+            });
         if stack != "generic" && (!same_as_parent || regular_file(&module.join("AGENTS.md"))) {
             roots.insert(module.clone());
             owners.push((module, stack));
@@ -313,6 +338,26 @@ mod tests {
         assert_eq!(roots, [root.clone(), root.join("apps/web"), child]);
         assert_eq!(missing, [root.join("modules/absent")]);
         assert_eq!(infer_stack(&roots[1]), "typescript-web");
-        fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+
+        let py = std::env::temp_dir().join(format!("pf-py-{unique}"));
+        let rs = std::env::temp_dir().join(format!("pf-rs-{unique}"));
+        let php = std::env::temp_dir().join(format!("pf-php-{unique}"));
+        let js = std::env::temp_dir().join(format!("pf-js-{unique}"));
+        fs::create_dir_all(&py).unwrap();
+        fs::create_dir_all(&rs).unwrap();
+        fs::create_dir_all(&php).unwrap();
+        fs::create_dir_all(&js).unwrap();
+        fs::write(py.join("pyproject.toml"), "[project]\nname='x'\n").unwrap();
+        fs::write(rs.join("Cargo.toml"), "[package]\nname='x'\n").unwrap();
+        fs::write(php.join("composer.json"), "{}").unwrap();
+        fs::write(js.join("package.json"), "{}").unwrap();
+        assert_eq!(infer_stack(&py), "python");
+        assert_eq!(infer_stack(&rs), "rust");
+        assert_eq!(infer_stack(&php), "php");
+        assert_eq!(infer_stack(&js), "javascript");
+        for dir in [py, rs, php, js] {
+            fs::remove_dir_all(dir).ok();
+        }
     }
 }

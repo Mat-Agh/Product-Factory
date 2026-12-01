@@ -6,20 +6,21 @@
 This repository is the product source of truth: vision, requirements, the
 logical data model, design contracts, delivery packets, acceptance intent and
 cross-project coordination. Implementation repos link here and never copy.
-Agents start at [knowledge/16-documentation-link-map.md](knowledge/16-documentation-link-map.md).
 
 ## Start here
 
 | Need | Read |
 |---|---|
 | What the product is now | [../CURRENT_STATE.md](../CURRENT_STATE.md) |
-| Agent routing map | [knowledge/16-documentation-link-map.md](knowledge/16-documentation-link-map.md) |
-| How product docs are written | [knowledge/01-product-documentation.md](knowledge/01-product-documentation.md) |
 | Vision | [vision/README.md](vision/README.md) |
 | Requirements | [prd/README.md](prd/README.md) |
 | Acceptance gates | [acceptance/README.md](acceptance/README.md) |
 | Decisions | [decisions/README.md](decisions/README.md) |
 | History | [history/DEVELOPMENT_LOG.md](history/DEVELOPMENT_LOG.md) |
+
+<!-- product-factory-knowledge:start -->
+- External knowledge base: [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge) ([latest release](https://github.com/Mat-Agh/knowledge/releases/latest))
+<!-- product-factory-knowledge:end -->
 
 ## Areas
 
@@ -29,7 +30,7 @@ Agents start at [knowledge/16-documentation-link-map.md](knowledge/16-documentat
 | `prd/` | One PRD per capability |
 | `data/` | The logical data model (product truth) |
 | `design/` | Design source, tokens, screen contracts |
-| `feature-matrix/` | Capabilities × repos × status |
+| `feature-matrix/` | Capabilities x repos x status |
 | `delivery/` | Packets handed to engineering, the delivery ledger |
 | `acceptance/` | What must be proven, by whom, for which gate |
 | `roadmap/` | Phases and releases |

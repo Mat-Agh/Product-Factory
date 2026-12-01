@@ -1,9 +1,0 @@
-# Library page (under docs/knowledge/ in the factory)   destination in the project (docs/ = docs_root)
-# A folder entry imports every page under it, skipping pages mapped explicitly.
-principles/engineering.md            docs/knowledge/00-engineering-principles.md
-principles/                                docs/knowledge/principles/
-api/                                       docs/knowledge/api/
-security/                                  docs/knowledge/security/
-cicd/                                      docs/knowledge/cicd/
-agentic/                                   docs/knowledge/agentic/
-rust/                                      docs/knowledge/rust/

@@ -1,742 +1,1544 @@
-//! `pf knowledge`: the per-stack knowledge structure every factory repo keeps:
-//! current state, development history, the stack handbook (principles, tools, code
-//! samples, link map, stack chapters), architecture, decisions, features and status.
+//! External knowledge mapping, project-doc scaffolding, and synchronization.
 //!
-//! Templates live in `kit/knowledge/`: `base/` for every repo, plus
-//! `stacks/<name>/` overlays. A stack's `.exclude` file lists base paths it does not
-//! need. Paths under `docs/` map to the module's docs root. `init` creates only
-//! missing files and never overwrites. `plan` counts an existing equivalent as
-//! present: a handbook chapter with the same number, or a file of the same name
-//! elsewhere in the docs.
+//! Generic engineering handbooks, templates, and AI skills live centrally in
+//! `Mat-Agh/knowledge` (<https://github.com/Mat-Agh/knowledge>). Individual
+//! repositories keep only project-specific documentation under `docs/` and
+//! reference the latest `Mat-Agh/knowledge` release mapped to their stack.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::LazyLock;
 
-use crate::{descriptor, discovery, util};
+use regex::Regex;
 
-fn templates(factory: &Path) -> PathBuf {
-    factory.join("kit/knowledge")
+use crate::{descriptor, discovery, docs_map, util};
+
+pub const DEFAULT_KNOWLEDGE_REPO: &str = "Mat-Agh/knowledge";
+pub const DEFAULT_KNOWLEDGE_TAG: &str = "v1.0.0";
+pub const KNOWLEDGE_START: &str = "<!-- product-factory-knowledge:start -->";
+pub const KNOWLEDGE_END: &str = "<!-- product-factory-knowledge:end -->";
+
+const BASE: &str = "kit/knowledge/base";
+const STACKS: &str = "kit/knowledge/stacks";
+
+static LINK_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(\!?\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))"#).unwrap());
+static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)```.*?```").unwrap());
+
+/// Mapping from a Product Factory stack identifier to `Mat-Agh/knowledge`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StackMapping {
+    pub stack: &'static str,
+    pub overlay: Option<&'static str>,
+    pub primary: &'static [&'static str],
+    pub shared: &'static [&'static str],
+    pub summary: &'static str,
 }
 
-/// The development knowledge library: the single source of stack knowledge.
-pub fn library(factory: &Path) -> PathBuf {
-    factory.join("docs/knowledge")
-}
-
-/// A stack's `pack.map`: (destination in the project, library source). Explicit
-/// file entries come first; a folder entry adds every page under it that is not
-/// mapped explicitly.
-pub fn pack_entries(factory: &Path, stack: &str) -> Result<Vec<(String, PathBuf)>, String> {
-    let map = templates(factory)
-        .join("stacks")
-        .join(stack)
-        .join("pack.map");
-    let Ok(text) = fs::read_to_string(&map) else {
-        return Ok(vec![]);
-    };
-    let lib = library(factory);
-    let lines: Vec<(String, String)> = text
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter_map(|l| {
-            let mut it = l.split_whitespace();
-            Some((it.next()?.to_string(), it.next()?.to_string()))
-        })
-        .collect();
-    let mut out: Vec<(String, PathBuf)> = Vec::new();
-    for (src, dst) in lines.iter().filter(|(s, _)| !s.ends_with('/')) {
-        let p = lib.join(src);
-        if !p.is_file() {
-            return Err(format!("{}: no library page {src}", map.display()));
-        }
-        out.push((dst.clone(), p));
-    }
-    for (src, dst) in lines.iter().filter(|(s, _)| s.ends_with('/')) {
-        let dir = lib.join(src);
-        if !dir.is_dir() {
-            return Err(format!("{}: no library folder {src}", map.display()));
-        }
-        for f in files_under(&dir) {
-            let p = dir.join(&f);
-            if out.iter().any(|(_, s)| *s == p) {
-                continue;
-            }
-            out.push((format!("{}/{f}", dst.trim_end_matches('/')), p));
-        }
-    }
-    Ok(out)
-}
-
-pub fn stacks(factory: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(templates(factory).join("stacks"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    v.sort();
-    v
-}
-
-fn files_under(dir: &Path) -> Vec<String> {
-    let mut out = Vec::new();
-    fn walk(base: &Path, d: &Path, out: &mut Vec<String>) {
-        for e in fs::read_dir(d).into_iter().flatten().flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                walk(base, &p, out);
-            } else if e.file_name() != ".exclude" && e.file_name() != "pack.map" {
-                out.push(util::rel(base, &p));
-            }
-        }
-    }
-    walk(dir, dir, &mut out);
-    out.sort();
-    out
-}
-
-/// Template path (relative to the template root) → source file, for one stack.
-pub fn template_set(factory: &Path, stack: &str) -> Result<BTreeMap<String, PathBuf>, String> {
-    let root = templates(factory);
-    let sdir = root.join("stacks").join(stack);
-    if !stacks(factory).iter().any(|s| s == stack) {
-        return Err(format!(
-            "unknown stack '{stack}' (known: {})",
-            stacks(factory).join(", ")
-        ));
-    }
-    let exclude: Vec<String> = fs::read_to_string(sdir.join(".exclude"))
-        .unwrap_or_default()
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_string)
-        .collect();
-    let mut set = BTreeMap::new();
-    for f in files_under(&root.join("base")) {
-        if !exclude
-            .iter()
-            .any(|x| f == *x || f.starts_with(&format!("{}/", x.trim_end_matches('/'))))
-        {
-            set.insert(f.clone(), root.join("base").join(&f));
-        }
-    }
-    for f in files_under(&sdir) {
-        set.insert(f.clone(), sdir.join(&f));
-    }
-    for (dst, src) in pack_entries(factory, stack)? {
-        set.insert(dst, src);
-    }
-    Ok(set)
-}
-
-pub struct Target {
-    pub root: PathBuf,
-    pub stack: String,
-    pub docs_root: String,
-    handbook: String,
-    pub module: String,
-    pub product: String,
-}
-
-/// Resolve stack and docs root: flags, then the descriptor module whose path is this
-/// repo, then local manifest and documentation evidence.
-pub fn target(root: &Path, stack: Option<String>, docs: Option<String>) -> Target {
-    let root = util::absolute(root);
-    let name = root
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    let inferred = discovery::infer_stack(&root);
-    let mut t = Target {
-        root: root.clone(),
-        stack: inferred.into(),
-        docs_root: discovery::docs_root(&root, inferred).into(),
-        handbook: String::new(),
-        module: name,
-        product: String::new(),
-    };
-    if let Some(d) = descriptor::find(&root) {
-        t.product = d.get("product.name").unwrap_or("").to_string();
-        let rel = util::rel(&d.root, &root);
-        let m = d
-            .modules
-            .iter()
-            .find(|m| {
-                m.get("path")
-                    .is_some_and(|p| p.trim_end_matches('/') == rel)
-            })
-            .or_else(|| {
-                (!d.multi_repo() && d.root == root)
-                    .then(|| d.modules.first())
-                    .flatten()
-            });
-        if let Some(m) = m {
-            if let Some(s) = m.get("stack").filter(|s| !s.is_empty()) {
-                t.stack = s.clone();
-            }
-            if let Some(dr) = m.get("docs_root").filter(|s| !s.is_empty()) {
-                t.docs_root = dr.clone();
-            } else if let Some(dr) = d.get("docs.root").filter(|_| !d.multi_repo() || rel == ".") {
-                t.docs_root = dr.to_string();
-            }
-            if let Some(a) = m.get("area") {
-                t.module = a.clone();
-            }
-        }
-    }
-    if let Some(s) = stack {
-        t.stack = s;
-    }
-    if let Some(d) = docs {
-        t.docs_root = d;
-    }
-    let docs_root = t.docs_root.trim_end_matches('/');
-    t.handbook = if t
-        .root
-        .join(docs_root)
-        .join("knowledge/16-documentation-link-map.md")
-        .is_file()
-        || t.root.join(docs_root).join("knowledge/README.md").is_file()
-    {
-        format!("{docs_root}/knowledge")
-    } else if t.stack == "product-docs" && t.root.join("development/README.md").is_file() {
-        "development".into()
-    } else if t
-        .root
-        .join(docs_root)
-        .join("development/16-documentation-link-map.md")
-        .is_file()
-        || t.root
-            .join(docs_root)
-            .join("development/README.md")
-            .is_file()
-    {
-        format!("{docs_root}/development")
-    } else if t
-        .root
-        .join(docs_root)
-        .join("16-documentation-link-map.md")
-        .is_file()
-        && !t.root.join(docs_root).join("knowledge/README.md").is_file()
-        && !t
-            .root
-            .join(docs_root)
-            .join("development/README.md")
-            .is_file()
-    {
-        docs_root.into()
-    } else {
-        format!("{docs_root}/knowledge")
-    };
-    t
-}
-
-fn map_path(rel: &str, t: &Target) -> String {
-    if let Some(rest) = rel
-        .strip_prefix("docs/knowledge/")
-        .or_else(|| rel.strip_prefix("docs/development/"))
-    {
-        format!("{}/{rest}", t.handbook)
-    } else if let Some(rest) = rel.strip_prefix("docs/") {
-        format!("{}/{rest}", t.docs_root.trim_end_matches('/'))
-    } else {
-        rel.to_string()
-    }
-}
-
-enum Found {
-    Same(String),
-    NumberTaken(String),
-}
-
-const STOP: &[&str] = &[
-    "and", "the", "for", "with", "how", "our", "via", "from", "into", "md",
+const STACK_MAPPINGS: &[StackMapping] = &[
+    StackMapping {
+        stack: "product",
+        overlay: Some("product-docs"),
+        primary: &["stacks/product", "stacks/business", "stacks/design"],
+        shared: &["shared/principles", "shared/cicd", "stacks/ai"],
+        summary: "Product management, three-horizon specs, PRDs, and delivery lifecycle",
+    },
+    StackMapping {
+        stack: "product-docs",
+        overlay: Some("product-docs"),
+        primary: &["stacks/product", "stacks/business", "stacks/design"],
+        shared: &["shared/principles", "shared/cicd", "stacks/ai"],
+        summary: "Product specification repository mapped to product, business, and design knowledge",
+    },
+    StackMapping {
+        stack: "business",
+        overlay: None,
+        primary: &["stacks/business"],
+        shared: &["shared/principles", "stacks/product"],
+        summary: "Commercial models, licensing, packages, and business decisions",
+    },
+    StackMapping {
+        stack: "design",
+        overlay: None,
+        primary: &["stacks/design"],
+        shared: &["shared/principles", "stacks/product"],
+        summary: "Design tokens, component specs, screen blueprints, and UX flows",
+    },
+    StackMapping {
+        stack: "test",
+        overlay: None,
+        primary: &["stacks/test"],
+        shared: &["shared/principles", "shared/security"],
+        summary: "Test strategy, scenario matrices, acceptance gates, and QA evidence",
+    },
+    StackMapping {
+        stack: "kotlin",
+        overlay: None,
+        primary: &["stacks/kotlin"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+            "stacks/rust",
+        ],
+        summary: "Core Kotlin language, Gradle builds, and shared JVM standards",
+    },
+    StackMapping {
+        stack: "kmp-android-client",
+        overlay: Some("kmp-android-client"),
+        primary: &["stacks/kotlin/client", "stacks/kotlin"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+            "stacks/rust",
+        ],
+        summary: "Kotlin Multiplatform (Android/iOS/Compose MVI) client architecture",
+    },
+    StackMapping {
+        stack: "spring-kotlin-service",
+        overlay: Some("spring-kotlin-service"),
+        primary: &["stacks/kotlin/backend/spring", "stacks/kotlin"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+            "stacks/rust",
+        ],
+        summary: "Spring Boot Kotlin microservices, persistence, outbox/inbox, and security",
+    },
+    StackMapping {
+        stack: "php",
+        overlay: None,
+        primary: &["stacks/php"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+        ],
+        summary: "PHP services and package conventions",
+    },
+    StackMapping {
+        stack: "javascript",
+        overlay: None,
+        primary: &["stacks/javascript"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+        ],
+        summary: "JavaScript/TypeScript language rules and Node runtimes",
+    },
+    StackMapping {
+        stack: "typescript-web",
+        overlay: None,
+        primary: &["stacks/javascript/web", "stacks/javascript"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+        ],
+        summary: "React, Next.js static export, pnpm web clients, and UI systems",
+    },
+    StackMapping {
+        stack: "python",
+        overlay: None,
+        primary: &["stacks/python"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/ai",
+            "stacks/test",
+        ],
+        summary: "Python packaging (uv/Hatchling), FastAPI services, and pytest suites",
+    },
+    StackMapping {
+        stack: "harness-package",
+        overlay: None,
+        primary: &["stacks/python", "stacks/ai"],
+        shared: &[
+            "shared/principles",
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+        ],
+        summary: "Black-box Python + AI integration harness packages",
+    },
+    StackMapping {
+        stack: "rust",
+        overlay: None,
+        primary: &["stacks/rust"],
+        shared: &[
+            "shared/principles",
+            "shared/security",
+            "shared/cicd",
+            "stacks/test",
+            "stacks/ai",
+        ],
+        summary: "Rust CLIs, safety discipline, and deterministic developer tooling",
+    },
+    StackMapping {
+        stack: "ai",
+        overlay: None,
+        primary: &["stacks/ai"],
+        shared: &["shared/principles", "shared/security", "shared/cicd"],
+        summary: "AI agentic workflows, instructions, memory, safety, skills/MCP, and harnesses",
+    },
+    StackMapping {
+        stack: "workspace-router",
+        overlay: None,
+        primary: &["shared/principles", "stacks/ai"],
+        shared: &[
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/rust",
+        ],
+        summary: "Multi-repo workspace super-repository coordinator",
+    },
+    StackMapping {
+        stack: "generic",
+        overlay: None,
+        primary: &["shared/principles", "stacks/ai"],
+        shared: &[
+            "shared/api",
+            "shared/security",
+            "shared/cicd",
+            "stacks/rust",
+        ],
+        summary: "General repository using cross-cutting engineering foundations",
+    },
 ];
 
-fn topic_words(name: &str) -> Vec<String> {
-    name.trim_end_matches(".md")
-        .split(['-', '_'])
-        .skip(1)
-        .map(str::to_lowercase)
-        .filter(|w| w.len() >= 3 && !STOP.contains(&w.as_str()))
-        .collect()
+/// Return the canonical mapping for `stack`, falling back to `generic`.
+pub fn stack_mapping(stack: &str) -> &'static StackMapping {
+    let lower = stack.trim().to_ascii_lowercase();
+    let norm = match lower.as_str() {
+        "ts" | "web" | "react" | "nextjs" | "next" => "typescript-web",
+        "js" | "node" | "nodejs" | "typescript" => "javascript",
+        "kmp" | "android" | "kmp-client" => "kmp-android-client",
+        "spring" | "spring-boot" | "jvm" => "spring-kotlin-service",
+        "agentic" | "ai-agentic" => "ai",
+        "product-spec" => "product-docs",
+        "qa" | "testing" => "test",
+        other => other,
+    };
+    STACK_MAPPINGS
+        .iter()
+        .find(|m| m.stack == norm)
+        .unwrap_or(&STACK_MAPPINGS[STACK_MAPPINGS.len() - 1])
 }
 
-fn numbered(name: &str) -> Option<&str> {
-    let (num, _) = name.split_once('-')?;
-    (num.len() == 2 && num.chars().all(|c| c.is_ascii_digit())).then_some(num)
+/// Stack names shown by `pf knowledge stacks` and used by docs-map checks.
+pub fn stacks(_factory: &Path) -> Vec<String> {
+    STACK_MAPPINGS.iter().map(|m| m.stack.to_string()).collect()
 }
 
-fn md_files(dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut v: Vec<_> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().is_file())
-        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
-        .filter(|(n, _)| n.ends_with(".md"))
-        .collect();
-    v.sort();
-    v
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KnowledgeRelease {
+    pub repo: String,
+    pub tag: String,
+    pub resolved_live: bool,
 }
 
-/// An existing file that plays the role of `wanted`, or one that already uses its chapter number.
-fn equivalent(root: &Path, wanted: &str, docs_root: &str) -> Option<Found> {
-    let p = root.join(wanted);
-    if p.exists() {
-        return Some(Found::Same(wanted.to_string()));
+impl KnowledgeRelease {
+    pub fn repo_url(&self) -> String {
+        format!("https://github.com/{}", self.repo)
     }
-    let name = Path::new(wanted)
-        .file_name()?
-        .to_string_lossy()
-        .into_owned();
-    let dir = Path::new(wanted).parent().unwrap_or(Path::new(""));
-    // Handbook chapters may sit in the wanted folder or flat in the docs root.
-    let mut dirs = vec![root.join(dir)];
-    if dir != Path::new(docs_root) {
-        dirs.push(root.join(docs_root));
+
+    pub fn latest_url(&self) -> String {
+        format!("https://github.com/{}/releases/latest", self.repo)
     }
-    if let Some(num) = numbered(&name) {
-        let want = topic_words(&name);
-        let mut conflict = None;
-        // The same number on the same topic counts; the same number on another
-        // topic is a numbering conflict for the human to resolve.
-        for d in &dirs {
-            for (n, path) in md_files(d) {
-                if numbered(&n) == Some(num) {
-                    let found = util::rel(root, &path);
-                    let shared = topic_words(&n).iter().any(|w| want.contains(w));
-                    if shared {
-                        return Some(Found::Same(found));
-                    }
-                    conflict.get_or_insert(found);
-                }
-            }
-        }
-        // The same topic under another number (at least two shared topic words,
-        // covering half of the wanted ones) counts as the same chapter.
-        for d in &dirs {
-            for (n, path) in md_files(d) {
-                if numbered(&n).is_none() {
-                    continue;
-                }
-                let have = topic_words(&n);
-                let shared = want.iter().filter(|w| have.contains(w)).count();
-                if shared >= 2 && shared * 2 >= want.len() {
-                    return Some(Found::Same(util::rel(root, &path)));
-                }
-            }
-        }
-        if let Some(found) = conflict {
-            return Some(Found::NumberTaken(found));
-        }
+
+    pub fn tag_url(&self) -> String {
+        format!("https://github.com/{}/releases/tag/{}", self.repo, self.tag)
     }
-    // A file with the same name elsewhere in the docs (READMEs excluded).
-    if name != "README.md" {
-        let mut stack = vec![root.join(docs_root)];
-        while let Some(d) = stack.pop() {
-            for e in fs::read_dir(&d).into_iter().flatten().flatten() {
-                let ep = e.path();
-                if e.file_type().is_ok_and(|t| t.is_dir()) {
-                    if e.file_name() != "node_modules" {
-                        stack.push(ep);
-                    }
-                } else if e.file_name().to_string_lossy().eq_ignore_ascii_case(&name) {
-                    return Some(Found::Same(util::rel(root, &ep)));
-                }
-            }
+
+    pub fn tree_url(&self, path: &str) -> String {
+        format!(
+            "https://github.com/{}/tree/{}/{}",
+            self.repo,
+            self.tag,
+            path.trim_start_matches('/')
+        )
+    }
+
+    pub fn blob_url(&self, path: &str) -> String {
+        format!(
+            "https://github.com/{}/blob/{}/{}",
+            self.repo,
+            self.tag,
+            path.trim_start_matches('/')
+        )
+    }
+}
+
+fn valid_tag(tag: &str) -> bool {
+    let t = tag.trim();
+    !t.is_empty()
+        && t != "null"
+        && t != "latest"
+        && t.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-/+".contains(&b))
+}
+
+fn valid_repo_slug(repo: &str) -> bool {
+    let r = repo.trim();
+    if let Some((owner, name)) = r.split_once('/') {
+        !owner.is_empty()
+            && !name.is_empty()
+            && !name.contains('/')
+            && r.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-/".contains(&b))
+    } else {
+        false
+    }
+}
+
+fn query_latest_release_tag(repo: &str) -> Option<String> {
+    if util::has_cmd("gh")
+        && let Some(tag) = util::output(
+            "gh",
+            &[
+                "api",
+                &format!("repos/{repo}/releases/latest"),
+                "--jq",
+                ".tag_name",
+            ],
+            None,
+        )
+        && valid_tag(&tag)
+    {
+        return Some(tag.trim().to_string());
+    }
+    if util::has_cmd("curl") {
+        if let Some(url) = util::output(
+            "curl",
+            &[
+                "-fsSLI",
+                "--max-time",
+                "4",
+                "-o",
+                "/dev/null",
+                "-w",
+                "%{url_effective}",
+                &format!("https://github.com/{repo}/releases/latest"),
+            ],
+            None,
+        ) && let Some((_, tag)) = url.trim().rsplit_once("/releases/tag/")
+            && valid_tag(tag)
+        {
+            return Some(tag.to_string());
+        }
+        if let Some(json_text) = util::output(
+            "curl",
+            &[
+                "-fsSL",
+                "--max-time",
+                "4",
+                &format!("https://api.github.com/repos/{repo}/releases/latest"),
+            ],
+            None,
+        ) && let Ok(v) = serde_json::from_str::<serde_json::Value>(&json_text)
+            && let Some(tag) = v["tag_name"].as_str()
+            && valid_tag(tag)
+        {
+            return Some(tag.to_string());
         }
     }
     None
 }
 
-/// A template that carries real stack knowledge (not a project-state skeleton).
-/// Only these are merged section by section into existing files.
-const PACK_MARK: &str = "**Source:** Product Factory knowledge pack";
+/// Resolve the target external knowledge repository and release tag.
+pub fn resolve_release(root: &Path, tag_override: Option<&str>, offline: bool) -> KnowledgeRelease {
+    let desc = descriptor::find(root);
+    let configured_repo = desc
+        .as_ref()
+        .and_then(|d| d.get("knowledge.repo"))
+        .filter(|s| valid_repo_slug(s))
+        .map(str::to_string);
+    let repo = configured_repo
+        .or_else(|| {
+            env::var("PRODUCT_FACTORY_KNOWLEDGE_REPO")
+                .ok()
+                .filter(|s| valid_repo_slug(s))
+        })
+        .unwrap_or_else(|| DEFAULT_KNOWLEDGE_REPO.to_string());
 
-pub fn is_knowledge(factory: &Path, src: &Path, text: &str) -> bool {
-    src.starts_with(library(factory)) || text.contains(PACK_MARK)
-}
-
-const ROUTING_START: &str = "<!-- documentation-routing:start -->";
-const ROUTING_END: &str = "<!-- documentation-routing:end -->";
-
-/// A template's text as imported: a library page loses the factory's generated
-/// routing block, whose links only resolve inside the factory repository.
-fn template_text(factory: &Path, src: &Path) -> std::io::Result<String> {
-    let text = fs::read_to_string(src)?;
-    if !src.starts_with(library(factory)) {
-        return Ok(text);
+    if let Some(tag) = tag_override.filter(|t| valid_tag(t)) {
+        return KnowledgeRelease {
+            repo,
+            tag: tag.trim().to_string(),
+            resolved_live: false,
+        };
     }
-    Ok(match (text.find(ROUTING_START), text.find(ROUTING_END)) {
-        (Some(a), Some(b)) if b > a => {
-            format!(
-                "{}\n{}",
-                text[..a].trim_end(),
-                text[b + ROUTING_END.len()..].trim_start_matches('\n')
-            )
-            .trim_end()
-            .to_string()
-                + "\n"
-        }
-        _ => text,
-    })
-}
-
-/// `## ` sections outside code fences: (heading, full text including the heading line).
-fn sections(text: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    let mut fence = false;
-    for line in text.lines() {
-        let t = line.trim_start();
-        if t.starts_with("```") || t.starts_with("~~~") {
-            fence = !fence;
-        }
-        if !fence && line.starts_with("## ") {
-            out.push((line[3..].trim().to_string(), String::new()));
-        }
-        if let Some(last) = out.last_mut() {
-            last.1.push_str(line);
-            last.1.push('\n');
-        }
-    }
-    out
-}
-
-/// Every `##` and `###` heading outside code fences.
-fn headings(text: &str) -> Vec<String> {
-    let mut fence = false;
-    let mut v = Vec::new();
-    for line in text.lines() {
-        let t = line.trim_start();
-        if t.starts_with("```") || t.starts_with("~~~") {
-            fence = !fence;
-        }
-        if !fence && (line.starts_with("## ") || line.starts_with("### ")) {
-            v.push(line.trim_start_matches('#').trim().to_string());
-        }
-    }
-    v
-}
-
-fn heading_words(h: &str) -> Vec<String> {
-    h.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty() && !w.chars().all(|c| c.is_ascii_digit()))
-        .filter(|w| w.len() >= 3 && !STOP.contains(w))
-        .map(str::to_string)
-        .collect()
-}
-
-/// Words match when equal or when they share a six-letter stem
-/// ("classify" / "classification", "implementing" / "implementation").
-fn same_word(a: &str, b: &str) -> bool {
-    let stem = |w: &str| w.chars().take(6).collect::<String>();
-    a == b || (a.chars().count() >= 6 && b.chars().count() >= 6 && stem(a) == stem(b))
-}
-
-/// The leading section number of a heading ("3." in "3. Clean architecture"), if any.
-fn section_number(h: &str) -> Option<&str> {
-    let n = h.split_whitespace().next()?;
-    (n.ends_with('.')
-        && n[..n.len() - 1]
-            .chars()
-            .all(|c| c.is_ascii_digit() || c == '.'))
-    .then_some(n)
-}
-
-/// A template section counts as covered when the file has a heading with the same
-/// words, a subset or superset of them, at least half of them in common, or the same
-/// section number and a shared word.
-fn covered(template_heading: &str, have: &[String]) -> bool {
-    let want = heading_words(template_heading);
-    if want.is_empty() {
-        return true;
-    }
-    have.iter().any(|h| {
-        let got = heading_words(h);
-        if got.is_empty() {
-            return false;
-        }
-        let shared = want
-            .iter()
-            .filter(|w| got.iter().any(|g| same_word(w, g)))
-            .count();
-        let same_number = section_number(template_heading).is_some()
-            && section_number(template_heading) == section_number(h);
-        shared == want.len()
-            || shared == got.len()
-            || shared * 2 >= want.len().max(got.len())
-            || (same_number && shared > 0)
-    })
-}
-
-const NEVER_MERGE: &[&str] = &["related", "documentation routing"];
-
-/// Template sections the existing file does not cover.
-pub fn missing_sections(template: &str, existing: &str) -> Vec<(String, String)> {
-    let have = headings(existing);
-    sections(template)
-        .into_iter()
-        .filter(|(h, _)| !NEVER_MERGE.contains(&h.to_lowercase().as_str()))
-        .filter(|(h, _)| !covered(h, &have))
-        .collect()
-}
-
-pub struct Present {
-    pub wanted: String,
-    pub found: String,
-    pub src: PathBuf,
-    /// Headings of knowledge-pack sections the existing file lacks.
-    pub gaps: Vec<String>,
-}
-
-pub struct Plan {
-    pub present: Vec<Present>,
-    pub missing: Vec<(String, PathBuf)>,
-    /// (wanted chapter, existing chapter that already uses its number)
-    pub conflicts: Vec<(String, String)>,
-}
-
-pub fn plan(factory: &Path, t: &Target) -> Result<Plan, String> {
-    if !t.root.is_dir()
-        || t.docs_root.trim().is_empty()
-        || !discovery::local_path(&t.root, Path::new(&t.docs_root))
-        || !discovery::local_path(&t.root, Path::new(&t.handbook))
+    if let Ok(env_tag) = env::var("PRODUCT_FACTORY_KNOWLEDGE_TAG")
+        && valid_tag(&env_tag)
     {
-        return Err(
-            "knowledge requires an existing root and local, non-symlink documentation paths".into(),
-        );
+        return KnowledgeRelease {
+            repo,
+            tag: env_tag.trim().to_string(),
+            resolved_live: false,
+        };
     }
-    let set = template_set(factory, &t.stack)?;
-    let mut p = Plan {
-        present: vec![],
-        missing: vec![],
-        conflicts: vec![],
-    };
-    for (rel, src) in set {
-        if (rel == "docs/development/README.md" || rel == "docs/knowledge/README.md")
-            && t.handbook == t.docs_root
-        {
-            continue; // A flat handbook already shares the documentation index.
-        }
-        let dst = map_path(&rel, t);
-        if !discovery::local_path(&t.root, Path::new(&dst)) {
-            return Err(format!("unsafe knowledge destination: {dst}"));
-        }
-        match equivalent(&t.root, &dst, &t.docs_root) {
-            Some(Found::Same(found)) => {
-                if !discovery::local_path(&t.root, Path::new(&found))
-                    || !t.root.join(&found).is_file()
-                {
-                    return Err(format!("knowledge target is not a local file: {found}"));
-                }
-                let tmpl = template_text(factory, &src).unwrap_or_default();
-                let gaps = if is_knowledge(factory, &src, &tmpl) {
-                    let have = fs::read_to_string(t.root.join(&found)).unwrap_or_default();
-                    missing_sections(&tmpl, &have)
-                        .into_iter()
-                        .map(|(h, _)| h)
-                        .collect()
-                } else {
-                    vec![]
-                };
-                p.present.push(Present {
-                    wanted: dst,
-                    found,
-                    src,
-                    gaps,
-                });
-            }
-            Some(Found::NumberTaken(found)) => p.conflicts.push((dst, found)),
-            None => p.missing.push((dst, src)),
-        }
+    if !offline && let Some(tag) = query_latest_release_tag(&repo) {
+        return KnowledgeRelease {
+            repo,
+            tag,
+            resolved_live: true,
+        };
     }
-    Ok(p)
+    let fallback = desc
+        .as_ref()
+        .and_then(|d| d.get("knowledge.release"))
+        .filter(|t| valid_tag(t))
+        .unwrap_or(DEFAULT_KNOWLEDGE_TAG)
+        .to_string();
+    KnowledgeRelease {
+        repo,
+        tag: fallback,
+        resolved_live: false,
+    }
 }
 
-fn fill(text: &str, t: &Target) -> String {
-    let product = if t.product.is_empty() {
-        &t.module
-    } else {
-        &t.product
-    };
-    text.replace("{{PRODUCT}}", product)
+#[derive(Debug, Clone)]
+pub struct Target {
+    pub root: PathBuf,
+    pub stack: String,
+    pub docs_root: String,
+    pub module: String,
+    pub product: String,
+}
+
+/// Resolve stack, docs root, module name, and product name from overrides,
+/// `.factory/factory.yaml`, or filesystem discovery.
+pub fn target(root: &Path, stack: Option<&str>, docs: Option<&str>) -> Target {
+    let root = util::absolute(root);
+    let dir_name = root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("repository")
+        .to_string();
+    let d = descriptor::find(&root);
+    let matched_module = d.as_ref().and_then(|desc| {
+        desc.modules.iter().find(|m| {
+            m.get("path")
+                .map(|p| util::normalize(&desc.root.join(p)))
+                .is_some_and(|mp| mp == root)
+        })
+    });
+    let product = d
+        .as_ref()
+        .and_then(|desc| desc.get("product.name"))
+        .unwrap_or(&dir_name)
+        .to_string();
+    let module = matched_module
+        .and_then(|m| m.get("name").or_else(|| m.get("area")))
+        .cloned()
+        .unwrap_or_else(|| dir_name.clone());
+    let stack = stack
+        .map(str::to_string)
+        .or_else(|| matched_module.and_then(|m| m.get("stack").cloned()))
+        .or_else(|| {
+            d.as_ref()
+                .and_then(|desc| desc.get("knowledge.stack"))
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| discovery::infer_stack(&root).to_string());
+    let docs_root = docs
+        .map(str::to_string)
+        .or_else(|| matched_module.and_then(|m| m.get("docs_root").cloned()))
+        .or_else(|| {
+            d.as_ref()
+                .filter(|desc| desc.root == root)
+                .and_then(|desc| desc.get("docs.root"))
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| discovery::docs_root(&root, &stack).to_string());
+
+    Target {
+        root,
+        stack,
+        docs_root,
+        module,
+        product,
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Plan {
+    pub missing: Vec<String>,
+    pub present: Vec<String>,
+    pub relocate: Vec<Relocation>,
+    pub prune_legacy: Vec<String>,
+    pub missing_external_links: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Relocation {
+    pub from: String,
+    pub to: String,
+    pub reason: &'static str,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SyncOptions {
+    pub tag: Option<String>,
+    pub keep_legacy: bool,
+    pub dry_run: bool,
+    pub offline: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct SyncReport {
+    pub release: Option<KnowledgeRelease>,
+    pub created: Vec<String>,
+    pub relocated: Vec<Relocation>,
+    pub pruned: Vec<String>,
+    pub rewritten_files: Vec<String>,
+    pub updated_entrypoints: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+fn docs_rel(docs_root: &str, rel: &str) -> String {
+    let trimmed_root = docs_root.trim_end_matches('/');
+    if trimmed_root == "." {
+        return rel.strip_prefix("docs/").unwrap_or(rel).to_string();
+    }
+    if rel == "docs/README.md" {
+        return format!("{trimmed_root}/README.md");
+    }
+    if let Some(rest) = rel.strip_prefix("docs/") {
+        return format!("{trimmed_root}/{rest}");
+    }
+    rel.to_string()
+}
+
+fn walk_dir_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    if !dir.exists() {
+        return Ok(());
+    }
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if name == ".exclude" || name == "pack.map" {
+            continue;
+        }
+        if path.is_dir() {
+            walk_dir_files(&path, out)?;
+        } else if path.is_file() {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Project-only scaffold entries (`dst relative to repo`, `template path in factory`).
+fn scaffold_entries(factory: &Path, t: &Target) -> Result<Vec<(String, PathBuf)>, String> {
+    let base_dir = factory.join(BASE);
+    if !base_dir.is_dir() {
+        return Err(format!(
+            "Knowledge base directory not found at {}",
+            base_dir.display()
+        ));
+    }
+    let mut map: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut base_files = Vec::new();
+    walk_dir_files(&base_dir, &mut base_files)?;
+    for path in base_files {
+        let rel = path
+            .strip_prefix(&base_dir)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if rel.starts_with("docs/knowledge/") || rel == "docs/knowledge" {
+            continue;
+        }
+        let dst = docs_rel(&t.docs_root, &rel);
+        map.insert(dst, path);
+    }
+
+    let spec = stack_mapping(&t.stack);
+    if let Some(overlay) = spec.overlay {
+        let stack_dir = factory.join(STACKS).join(overlay);
+        if stack_dir.is_dir() {
+            let mut stack_files = Vec::new();
+            walk_dir_files(&stack_dir, &mut stack_files)?;
+            for path in stack_files {
+                let rel = path
+                    .strip_prefix(&stack_dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if rel.starts_with("docs/knowledge/") || rel.starts_with("templates/") {
+                    continue;
+                }
+                let dst = docs_rel(&t.docs_root, &rel);
+                map.insert(dst, path);
+            }
+        }
+    }
+    Ok(map.into_iter().collect())
+}
+
+fn expand_placeholders(text: &str, t: &Target) -> String {
+    let spec = stack_mapping(&t.stack);
+    text.replace("{{PRODUCT}}", &t.product)
         .replace("{{MODULE}}", &t.module)
         .replace("{{AREA}}", &t.module)
         .replace("{{STACK}}", &t.stack)
+        .replace(
+            "{{STACK_PRIMARY}}",
+            spec.primary.first().copied().unwrap_or("shared/principles"),
+        )
         .replace("{{DATE}}", &util::today_utc())
 }
 
-/// Library page → where it lives in the project (the created file, or the existing
-/// equivalent it was matched to).
-type LibMap = std::collections::HashMap<PathBuf, PathBuf>;
-
-/// Point links in imported text at files that exist in this repo. A link between
-/// library pages follows the pack map to wherever the target landed. Then: keep a
-/// link that resolves, retarget a handbook chapter to the repo's chapter with the
-/// same number, and turn any other dead relative link into plain text.
-fn fix_links(text: &str, file: &Path, src: &Path, lib: &LibMap) -> String {
-    let re = regex::Regex::new(r"\[([^\]\n]+)\]\(([^)\s]+)\)").expect("link regex");
-    let dir = file.parent().unwrap_or(Path::new("."));
-    let src_dir = src.parent().unwrap_or(Path::new("."));
-    let mut fence = false;
-    let mut out = String::with_capacity(text.len());
-    for line in text.split_inclusive('\n') {
-        let t = line.trim_start();
-        if t.starts_with("```") || t.starts_with("~~~") {
-            fence = !fence;
-        }
-        if fence {
-            out.push_str(line);
-            continue;
-        }
-        let fixed = re.replace_all(line, |c: &regex::Captures| {
-            let (label, href) = (&c[1], &c[2]);
-            let (path, anchor) = match href.split_once('#') {
-                Some((p, a)) => (p, format!("#{a}")),
-                None => (href, String::new()),
-            };
-            if path.is_empty() || href.contains("://") || href.starts_with("mailto:") {
-                return c[0].to_string();
-            }
-            let mapped;
-            let path = match lib.get(&util::normalize(&src_dir.join(path))) {
-                Some(landed) => {
-                    mapped = util::rel(dir, landed);
-                    mapped.as_str()
-                }
-                None => path,
-            };
-            let target = dir.join(path);
-            if target.exists() {
-                return format!("[{label}]({path}{anchor})");
-            }
-            let name = Path::new(path)
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            if let (Some(num), Some(tdir)) = (numbered(&name), target.parent())
-                && let Some((n, _)) = md_files(tdir).into_iter().find(|(n, _)| {
-                    numbered(n) == Some(num)
-                        && topic_words(n)
-                            .iter()
-                            .any(|w| topic_words(&name).contains(w))
-                })
-            {
-                let parent = Path::new(path).parent().unwrap_or(Path::new(""));
-                let new = parent.join(&n).to_string_lossy().into_owned();
-                return format!("[{label}]({new}{anchor})");
-            }
-            label.to_string()
-        });
-        out.push_str(&fixed);
+/// Known generic handbook filenames migrated out of repos into `Mat-Agh/knowledge`.
+fn is_generic_handbook_rel(rel_under_knowledge: &str) -> bool {
+    let norm = rel_under_knowledge.replace('\\', "/");
+    if matches!(
+        norm.as_str(),
+        "README.md"
+            | "16-documentation-link-map.md"
+            | "00-engineering-principles.md"
+            | "01-app-architecture.md"
+            | "01-architecture-and-layers.md"
+            | "01-kmp-module-structure.md"
+            | "01-package-structure.md"
+            | "01-product-documentation.md"
+            | "01-service-architecture.md"
+            | "02-kotlin-language.md"
+            | "02-requirements-and-delivery.md"
+            | "02-typescript-language.md"
+            | "03-clean-architecture-layers.md"
+            | "03-presentation-mvi.md"
+            | "03-repository-model.md"
+            | "03-ui-design-system.md"
+            | "04-api-client.md"
+            | "04-data-persistence.md"
+            | "04-data-realtime.md"
+            | "05-kafka-outbox-inbox.md"
+            | "05-library-stack.md"
+            | "06-ios.md"
+            | "06-security-contracts.md"
+            | "06-security.md"
+            | "07-android-development.md"
+            | "07-testing-and-quality.md"
+            | "07-testing.md"
+            | "08-build-and-ci.md"
+            | "08-build-and-deployment.md"
+            | "10-cryptography.md"
+            | "10-testing-performance-security.md"
+            | "11-build-system-gradle.md"
+            | "12-client-cryptography.md"
+    ) {
+        return true;
     }
+    let Some((dir, file)) = norm.split_once('/') else {
+        return false;
+    };
+    let leaf = file.rsplit('/').next().unwrap_or(file);
+    match dir {
+        "principles" => matches!(
+            leaf,
+            "README.md" | "documentation.md" | "engineering.md" | "evidence-and-done.md"
+        ),
+        "api" => matches!(
+            leaf,
+            "README.md" | "errors.md" | "events.md" | "http-conventions.md"
+        ),
+        "security" => matches!(
+            leaf,
+            "README.md"
+                | "cryptography.md"
+                | "data-classification.md"
+                | "threat-modeling.md"
+                | "transport-and-identity.md"
+        ),
+        "cicd" => matches!(
+            leaf,
+            "README.md"
+                | "artifacts-and-supply-chain.md"
+                | "deployment-and-environments.md"
+                | "gitflow-and-conventions.md"
+                | "merge-requests-and-approval.md"
+                | "pipeline-design.md"
+                | "runners.md"
+        ),
+        "agentic" | "ai" => matches!(
+            leaf,
+            "README.md"
+                | "agent-instructions.md"
+                | "factory-workflow.md"
+                | "knowledge-and-memory.md"
+                | "multi-repo-workspaces.md"
+                | "safety-and-trust.md"
+        ),
+        "rust" => matches!(leaf, "README.md" | "cli-tooling.md"),
+        "python" => matches!(leaf, "README.md" | "package.md" | "packaging-and-uv.md"),
+        "product" => matches!(
+            leaf,
+            "README.md"
+                | "documentation.md"
+                | "repository-model.md"
+                | "requirements-and-delivery.md"
+        ),
+        "kotlin" | "typescript" | "javascript" => true,
+        _ => false,
+    }
+}
+
+fn is_generic_product_guide(name: &str) -> bool {
+    matches!(
+        name,
+        "01-product-documentation.md"
+            | "02-requirements-and-delivery.md"
+            | "03-repository-model.md"
+            | "16-documentation-link-map.md"
+            | "DIAGRAMS_AND_EXPORTS.md"
+            | "DOCUMENT_LIFECYCLE.md"
+            | "HOW_THIS_REPOSITORY_WORKS.md"
+            | "MAP_MAINTENANCE.md"
+            | "REPOSITORY_ARCHITECTURE.md"
+            | "SPRINT_WORKFLOW.md"
+            | "WORKING_WITH_AI.md"
+            | "WRITING_GUIDE.md"
+    )
+}
+
+fn docs_readme_path(t: &Target) -> String {
+    let dr = t.docs_root.trim_end_matches('/');
+    if dr == "." {
+        if t.root.join("development/README.md").exists() {
+            "development/README.md".to_string()
+        } else {
+            "README.md".to_string()
+        }
+    } else {
+        format!("{dr}/README.md")
+    }
+}
+
+fn legacy_knowledge_actions(t: &Target) -> (Vec<Relocation>, Vec<String>) {
+    let mut relocate = Vec::new();
+    let mut prune = Vec::new();
+    let dr = t.docs_root.trim_end_matches('/');
+
+    let mut knowledge_dirs: Vec<(PathBuf, String)> = Vec::new();
+    let code_knowledge = if dr == "." {
+        ("knowledge".to_string(), "".to_string())
+    } else {
+        (format!("{dr}/knowledge"), format!("{dr}/"))
+    };
+    if t.root.join(&code_knowledge.0).is_dir() {
+        knowledge_dirs.push((t.root.join(&code_knowledge.0), code_knowledge.1));
+    }
+    if (t.stack == "product-docs" || t.stack == "product")
+        && t.root.join("development/knowledge").is_dir()
+    {
+        knowledge_dirs.push((
+            t.root.join("development/knowledge"),
+            "development/".to_string(),
+        ));
+    }
+
+    for (kdir, dest_prefix) in knowledge_dirs {
+        let mut files = Vec::new();
+        let _ = walk_dir_files(&kdir, &mut files);
+        for abs in files {
+            let rel_repo = abs
+                .strip_prefix(&t.root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let rel_k = abs
+                .strip_prefix(&kdir)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+
+            if let Some(rest) = rel_k.strip_prefix("reference/") {
+                relocate.push(Relocation {
+                    from: rel_repo,
+                    to: format!("{dest_prefix}reference/{rest}"),
+                    reason: "project reference documentation",
+                });
+            } else if rel_k == "09-tools-scripts-and-commands.md" {
+                relocate.push(Relocation {
+                    from: rel_repo,
+                    to: format!("{dest_prefix}reference/tools-and-commands.md"),
+                    reason: "project verified tools and commands",
+                });
+            } else if rel_k == "15-code-samples-index.md" {
+                relocate.push(Relocation {
+                    from: rel_repo,
+                    to: format!("{dest_prefix}reference/code-samples-index.md"),
+                    reason: "project code samples index",
+                });
+            } else if (rel_k.starts_with("DEV_SETUP") && rel_k.ends_with(".md"))
+                || rel_k == "CICD.md"
+                || rel_k == "ANDROID_ACCEPTANCE_TEST.md"
+            {
+                relocate.push(Relocation {
+                    from: rel_repo,
+                    to: format!("{dest_prefix}{rel_k}"),
+                    reason: "project-specific setup, CI, or QA guide",
+                });
+            } else if is_generic_handbook_rel(&rel_k) {
+                prune.push(rel_repo);
+            } else {
+                relocate.push(Relocation {
+                    from: rel_repo,
+                    to: format!("{dest_prefix}reference/migrated/{rel_k}"),
+                    reason: "custom project doc preserved during migration",
+                });
+            }
+        }
+    }
+
+    if (t.stack == "product-docs" || t.stack == "product")
+        && let Ok(entries) = fs::read_dir(t.root.join("development"))
+    {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file()
+                && let Some(name) = p.file_name().and_then(|n| n.to_str())
+                && is_generic_product_guide(name)
+            {
+                prune.push(format!("development/{name}"));
+            }
+        }
+    }
+
+    (relocate, prune)
+}
+
+/// Inspect a repository against its stack scaffolds and external knowledge links.
+pub fn plan(factory: &Path, t: &Target) -> Result<Plan, String> {
+    let entries = scaffold_entries(factory, t)?;
+    let mut missing = Vec::new();
+    let mut present = Vec::new();
+
+    for (dst, _) in entries {
+        let full = t.root.join(&dst);
+        if full.exists() {
+            present.push(dst);
+        } else {
+            missing.push(dst);
+        }
+    }
+
+    let (relocate, prune_legacy) = legacy_knowledge_actions(t);
+    let mut missing_external_links = Vec::new();
+    let readme_rel = docs_readme_path(t);
+    let readme_full = t.root.join(&readme_rel);
+    if !readme_full.exists()
+        || !fs::read_to_string(&readme_full)
+            .is_ok_and(|s| s.contains(KNOWLEDGE_START) && s.contains(DEFAULT_KNOWLEDGE_REPO))
+    {
+        missing_external_links.push(readme_rel);
+    }
+    let agents_full = t.root.join("AGENTS.md");
+    if agents_full.exists()
+        && !fs::read_to_string(&agents_full).is_ok_and(|s| s.contains(DEFAULT_KNOWLEDGE_REPO))
+    {
+        missing_external_links.push("AGENTS.md".to_string());
+    }
+
+    Ok(Plan {
+        missing,
+        present,
+        relocate,
+        prune_legacy,
+        missing_external_links,
+    })
+}
+
+fn render_knowledge_block(t: &Target, rel: &KnowledgeRelease) -> String {
+    let spec = stack_mapping(&t.stack);
+    let mut out = format!(
+        "{KNOWLEDGE_START}\n## Engineering knowledge (`{}`)\n\n",
+        rel.repo
+    );
+    out.push_str(&format!(
+        "Reusable engineering standards, stack handbooks, templates, and AI workflows live in [`{}`]({}) ([latest release]({}), synced `{}`).\n\n",
+        rel.repo,
+        rel.repo_url(),
+        rel.latest_url(),
+        rel.tag
+    ));
+    out.push_str(&format!(
+        "- **Knowledge router:** [MAP.md]({}) · [Philosophy]({}) · [Contributing]({}) · [Skill guide]({})\n",
+        rel.blob_url("MAP.md"),
+        rel.blob_url("PHILOSOPHY.md"),
+        rel.blob_url("CONTRIBUTING.md"),
+        rel.blob_url("skills/HOW_TO_WRITE_SKILLS.md"),
+    ));
+    let primary_links: Vec<String> = spec
+        .primary
+        .iter()
+        .map(|p| format!("[`{p}/`]({})", rel.tree_url(p)))
+        .collect();
+    let shared_links: Vec<String> = spec
+        .shared
+        .iter()
+        .map(|p| format!("[`{p}/`]({})", rel.tree_url(p)))
+        .collect();
+    out.push_str(&format!(
+        "- **Primary stack (`{}`):** {}\n",
+        t.stack,
+        primary_links.join(" · ")
+    ));
+    out.push_str(&format!(
+        "- **Shared foundations:** {}\n",
+        shared_links.join(" · ")
+    ));
+    out.push_str(&format!(
+        "- **Templates & skills:** [`templates/`]({}) · [`skills/`]({})\n",
+        rel.tree_url("templates"),
+        rel.tree_url("skills"),
+    ));
+    if matches!(t.stack.as_str(), "product" | "product-docs") {
+        out.push_str(&format!(
+            "- **Product templates & examples:** [`stacks/product/templates/`]({})\n",
+            rel.tree_url("stacks/product/templates"),
+        ));
+    }
+    out.push_str(&format!("{KNOWLEDGE_END}\n"));
     out
 }
 
-/// Append the missing knowledge-pack sections to an existing file, before its
-/// generated routing block when it has one. Existing text is never changed.
-fn merge_into(
-    path: &Path,
-    sections: &[(String, String)],
-    t: &Target,
-    src: &Path,
-    lib: &LibMap,
-) -> std::io::Result<()> {
-    let existing = fs::read_to_string(path)?;
-    let mut block = format!(
-        "<!-- pf-knowledge:start pack={} date={} -->\n> The sections below were added from the Product Factory `{}` knowledge pack because this file did not cover them. Review them against this repository: keep what applies, adapt names and commands, delete what does not.\n\n",
+fn upsert_marked_block(existing: &str, block: &str) -> String {
+    if let (Some(start), Some(end)) = (existing.find(KNOWLEDGE_START), existing.find(KNOWLEDGE_END))
+    {
+        let after_end = existing[end..]
+            .find('\n')
+            .map_or(existing.len(), |i| end + i + 1);
+        let mut updated = String::with_capacity(existing.len() + block.len());
+        updated.push_str(&existing[..start]);
+        updated.push_str(block);
+        updated.push_str(&existing[after_end..]);
+        return updated;
+    }
+    let sep = if existing.is_empty() || existing.ends_with("\n\n") {
+        ""
+    } else if existing.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    format!("{existing}{sep}{block}")
+}
+
+fn upsert_agents_knowledge_block(existing: &str, t: &Target, rel: &KnowledgeRelease) -> String {
+    let spec = stack_mapping(&t.stack);
+    let docs_idx = docs_readme_path(t);
+    let primary_links: Vec<String> = spec
+        .primary
+        .iter()
+        .map(|p| format!("[`{p}`]({})", rel.tree_url(p)))
+        .collect();
+    let block = format!(
+        "{KNOWLEDGE_START}\n### Engineering knowledge\n\n- Project docs index: [`{docs_idx}`]({docs_idx})\n- Stack knowledge (`{}`): {} (from [`{}`]({}) [{tag}]({}))\n{KNOWLEDGE_END}\n",
         t.stack,
-        util::today_utc(),
-        t.stack
+        primary_links.join(", "),
+        rel.repo,
+        rel.latest_url(),
+        rel.tag_url(),
+        tag = rel.tag,
     );
-    for (_, body) in sections {
-        block.push_str(body.trim_end());
-        block.push_str("\n\n");
-    }
-    block.push_str("<!-- pf-knowledge:end -->\n");
-    let block = fix_links(&fill(&block, t), path, src, lib);
-    let merged = match existing.find(ROUTING_START) {
-        Some(i) => format!(
-            "{}\n\n{block}\n{}",
-            existing[..i].trim_end(),
-            &existing[i..]
-        ),
-        None => format!("{}\n\n{block}", existing.trim_end()),
-    };
-    fs::write(path, merged)
+    upsert_marked_block(existing, &block)
 }
 
-pub struct Applied {
+fn update_descriptor_knowledge(
+    yaml_path: &Path,
+    t: &Target,
+    rel: &KnowledgeRelease,
+) -> Result<bool, String> {
+    let text =
+        fs::read_to_string(yaml_path).map_err(|e| format!("{}: {e}", yaml_path.display()))?;
+    let spec = stack_mapping(&t.stack);
+    let section = format!(
+        "knowledge:\n  repo: {}\n  release: {}\n  latest_url: {}\n  stack: {}\n  stacks_paths: {}\n",
+        rel.repo,
+        rel.tag,
+        rel.latest_url(),
+        t.stack,
+        spec.primary.join(", "),
+    );
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::with_capacity(lines.len() + 6);
+    let mut i = 0;
+    let mut replaced = false;
+    while i < lines.len() {
+        let trimmed = lines[i].trim_end();
+        if trimmed == "knowledge:" || trimmed.starts_with("knowledge:") {
+            out.push(section.trim_end().to_string());
+            replaced = true;
+            i += 1;
+            while i < lines.len() {
+                let next = lines[i];
+                if next.trim().is_empty() || next.starts_with(' ') || next.starts_with('\t') {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(lines[i].to_string());
+        i += 1;
+    }
+    let mut updated = out.join("\n");
+    if text.ends_with('\n') || !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    if !replaced {
+        if !updated.ends_with("\n\n") && !updated.trim().is_empty() {
+            updated.push('\n');
+        }
+        updated.push_str(&section);
+    }
+    if updated != text {
+        fs::write(yaml_path, updated).map_err(|e| format!("{}: {e}", yaml_path.display()))?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+/// Update external `Mat-Agh/knowledge` links in `docs/README.md`, `AGENTS.md`, and `.factory/factory.yaml`.
+pub fn sync_external_links(
+    root: &Path,
+    t: &Target,
+    rel: &KnowledgeRelease,
+    dry_run: bool,
+) -> Result<Vec<String>, String> {
+    let mut touched = Vec::new();
+    let readme_rel = docs_readme_path(t);
+    let readme_path = root.join(&readme_rel);
+    if readme_path.exists() {
+        let before = fs::read_to_string(&readme_path).map_err(|e| e.to_string())?;
+        let block = render_knowledge_block(t, rel);
+        let after = upsert_marked_block(&before, &block);
+        if after != before {
+            if !dry_run {
+                fs::write(&readme_path, after).map_err(|e| e.to_string())?;
+            }
+            touched.push(readme_rel);
+        }
+    }
+    if matches!(t.stack.as_str(), "product" | "product-docs") && root.join("README.md").exists() {
+        let root_readme = root.join("README.md");
+        let before = fs::read_to_string(&root_readme).map_err(|e| e.to_string())?;
+        let block = render_knowledge_block(t, rel);
+        let after = upsert_marked_block(&before, &block);
+        if after != before {
+            if !dry_run {
+                fs::write(&root_readme, after).map_err(|e| e.to_string())?;
+            }
+            touched.push("README.md".to_string());
+        }
+    }
+    let agents_path = root.join("AGENTS.md");
+    if agents_path.exists() {
+        let before = fs::read_to_string(&agents_path).map_err(|e| e.to_string())?;
+        let after = upsert_agents_knowledge_block(&before, t, rel);
+        if after != before {
+            if !dry_run {
+                fs::write(&agents_path, after).map_err(|e| e.to_string())?;
+            }
+            touched.push("AGENTS.md".to_string());
+        }
+    }
+    let yaml_path = root.join(".factory/factory.yaml");
+    if yaml_path.exists() && !dry_run && update_descriptor_knowledge(&yaml_path, t, rel)? {
+        touched.push(".factory/factory.yaml".to_string());
+    }
+    Ok(touched)
+}
+
+#[derive(Debug, Default)]
+pub struct InitReport {
     pub created: Vec<String>,
-    /// (file, headings appended)
-    pub merged: Vec<(String, Vec<String>)>,
+    pub skipped: Vec<String>,
+    pub linked: Vec<String>,
 }
 
-/// Import the knowledge pack: create every missing file, then append the missing
-/// sections to existing knowledge files (unless `files_only`). Never overwrites.
-pub fn init(factory: &Path, t: &Target, files_only: bool) -> Result<Applied, String> {
-    let p = plan(factory, t)?;
-    let mut a = Applied {
-        created: vec![],
-        merged: vec![],
+/// Scaffold missing project-only docs and wire `Mat-Agh/knowledge` links.
+pub fn init(factory: &Path, t: &Target, files_only: bool) -> Result<InitReport, String> {
+    let offline = env::var("PRODUCT_FACTORY_OFFLINE").is_ok();
+    init_with_options(factory, t, files_only, None, offline)
+}
+
+/// Scaffold missing project-only docs with explicit external-release resolution controls.
+pub fn init_with_options(
+    factory: &Path,
+    t: &Target,
+    files_only: bool,
+    tag_override: Option<&str>,
+    offline: bool,
+) -> Result<InitReport, String> {
+    let entries = scaffold_entries(factory, t)?;
+    let mut created = Vec::new();
+    let mut skipped = Vec::new();
+
+    for (dst, src) in entries {
+        let full = t.root.join(&dst);
+        if full.exists() {
+            skipped.push(dst);
+            continue;
+        }
+        if !discovery::local_path(&t.root, Path::new(&dst)) {
+            return Err(format!("Refusing unsafe scaffold destination: {dst}"));
+        }
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let raw = fs::read_to_string(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+        let body = expand_placeholders(&raw, t);
+        fs::write(&full, body).map_err(|e| format!("{}: {e}", full.display()))?;
+        created.push(dst);
+    }
+
+    let linked = if files_only {
+        vec![]
+    } else {
+        let rel = resolve_release(&t.root, tag_override, offline);
+        sync_external_links(&t.root, t, &rel, false)?
     };
-    let lib_root = library(factory);
-    let mut lib: LibMap = LibMap::new();
-    for (dst, src) in &p.missing {
-        if src.starts_with(&lib_root) {
-            lib.insert(util::normalize(src), t.root.join(dst));
+
+    Ok(InitReport {
+        created,
+        skipped,
+        linked,
+    })
+}
+
+fn is_git_tracked(root: &Path, rel: &str) -> bool {
+    Command::new("git")
+        .args(["ls-files", "--error-unmatch", rel])
+        .current_dir(root)
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+fn git_or_fs_move(root: &Path, from_rel: &str, to_rel: &str) -> Result<bool, String> {
+    let from = root.join(from_rel);
+    let to = root.join(to_rel);
+    if !from.exists() {
+        return Ok(false);
+    }
+    if to.exists() {
+        if fs::read(&from).ok() == fs::read(&to).ok() {
+            let _ = fs::remove_file(&from);
+            return Ok(true);
+        }
+        return Ok(false);
+    }
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    if root.join(".git").exists()
+        && is_git_tracked(root, from_rel)
+        && util::run("git", &["mv", from_rel, to_rel], Some(root))
+    {
+        return Ok(true);
+    }
+    fs::rename(&from, &to).map_err(|e| format!("move {from_rel} -> {to_rel}: {e}"))?;
+    Ok(true)
+}
+
+fn remove_empty_dirs_bottom_up(dir: &Path) {
+    if !dir.is_dir() {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                remove_empty_dirs_bottom_up(&p);
+            }
         }
     }
-    for pr in &p.present {
-        if pr.src.starts_with(&lib_root) {
-            lib.insert(util::normalize(&pr.src), t.root.join(&pr.found));
-        }
+    let is_empty = fs::read_dir(dir)
+        .map(|mut it| it.next().is_none())
+        .unwrap_or(false);
+    if is_empty {
+        let _ = fs::remove_dir(dir);
     }
-    let mut created_src: Vec<(String, PathBuf)> = Vec::new();
-    for (dst, src) in &p.missing {
-        let out = t.root.join(dst);
-        if out.exists() {
-            continue; // never overwrite
-        }
-        if let Some(d) = out.parent() {
-            fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        let text = template_text(factory, src).map_err(|e| e.to_string())?;
-        fs::write(&out, fill(&text, t)).map_err(|e| e.to_string())?;
-        a.created.push(dst.clone());
-        created_src.push((dst.clone(), src.clone()));
+}
+
+fn relative_link(from_file: &str, to_file: &str) -> String {
+    let from_dir = Path::new(from_file).parent().unwrap_or(Path::new(""));
+    let from_parts: Vec<_> = from_dir.components().collect();
+    let to_parts: Vec<_> = Path::new(to_file).components().collect();
+    let common = from_parts
+        .iter()
+        .zip(&to_parts)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut parts = Vec::new();
+    for _ in common..from_parts.len() {
+        parts.push("..".to_string());
     }
-    // Links are fixed once every new file exists, so they can point at each other.
-    for (dst, src) in &created_src {
-        let out = t.root.join(dst);
-        let text = fs::read_to_string(&out).map_err(|e| e.to_string())?;
-        let fixed = fix_links(&text, &out, src, &lib);
-        if fixed != text {
-            fs::write(&out, fixed).map_err(|e| e.to_string())?;
-        }
+    for comp in &to_parts[common..] {
+        parts.push(comp.as_os_str().to_string_lossy().into_owned());
     }
-    if !files_only {
-        for pr in p.present.iter().filter(|pr| !pr.gaps.is_empty()) {
-            let tmpl = template_text(factory, &pr.src).map_err(|e| e.to_string())?;
-            let path = t.root.join(&pr.found);
-            let have = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-            let secs = missing_sections(&tmpl, &have);
-            if secs.is_empty() {
+    if parts.is_empty() {
+        Path::new(to_file)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(to_file)
+            .to_string()
+    } else {
+        parts.join("/")
+    }
+}
+
+fn external_replacement_for_pruned(
+    rel_repo: &str,
+    t: &Target,
+    release: &KnowledgeRelease,
+) -> String {
+    let leaf = rel_repo.rsplit('/').next().unwrap_or(rel_repo);
+    let spec = stack_mapping(&t.stack);
+    let primary = spec.primary.first().copied().unwrap_or("shared/principles");
+    if leaf == "16-documentation-link-map.md" {
+        return release.blob_url("MAP.md");
+    }
+    if rel_repo.contains("/principles/") || leaf == "00-engineering-principles.md" {
+        return release.blob_url("shared/principles/README.md");
+    }
+    if rel_repo.contains("/api/") {
+        return release.blob_url("shared/api/README.md");
+    }
+    if rel_repo.contains("/security/") || leaf.contains("security") || leaf.contains("cryptography")
+    {
+        return release.blob_url("shared/security/README.md");
+    }
+    if rel_repo.contains("/cicd/") {
+        return release.blob_url("shared/cicd/README.md");
+    }
+    if rel_repo.contains("/agentic/") {
+        return release.blob_url("stacks/ai/README.md");
+    }
+    if rel_repo.contains("/rust/") {
+        return release.blob_url("stacks/rust/README.md");
+    }
+    if rel_repo.contains("/python/") {
+        return release.blob_url("stacks/python/README.md");
+    }
+    release.tree_url(primary)
+}
+
+fn collect_repo_markdown_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if p.is_dir() {
+            if matches!(
+                name,
+                ".git"
+                    | ".factory"
+                    | "target"
+                    | "node_modules"
+                    | "build"
+                    | ".gradle"
+                    | ".venv"
+                    | "venv"
+            ) || (p != root && p.join(".git").exists())
+            {
                 continue;
             }
-            merge_into(&path, &secs, t, &pr.src, &lib).map_err(|e| e.to_string())?;
-            a.merged
-                .push((pr.found.clone(), secs.into_iter().map(|(h, _)| h).collect()));
+            collect_repo_markdown_files(root, &p, out);
+        } else if p.is_file() && p.extension().is_some_and(|e| e == "md") {
+            out.push(p);
         }
     }
-    Ok(a)
+}
+
+fn rewrite_markdown_links(
+    root: &Path,
+    relocated: &BTreeMap<String, String>,
+    pruned: &BTreeSet<String>,
+    t: &Target,
+    release: &KnowledgeRelease,
+    dry_run: bool,
+) -> Result<Vec<String>, String> {
+    if relocated.is_empty() && pruned.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut md_files = Vec::new();
+    collect_repo_markdown_files(root, root, &mut md_files);
+    md_files.sort();
+    let mut rewritten = Vec::new();
+
+    for path in md_files {
+        let file_rel = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        let original = match fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let parent_dir = Path::new(&file_rel).parent().unwrap_or(Path::new(""));
+        // Compute fenced code ranges so code snippets are left untouched.
+        let fence_ranges: Vec<(usize, usize)> = FENCE_RE
+            .find_iter(&original)
+            .map(|m| (m.start(), m.end()))
+            .collect();
+
+        let mut next = String::with_capacity(original.len());
+        let mut cursor = 0;
+        let mut changed = false;
+
+        for caps in LINK_RE.captures_iter(&original) {
+            let full_match = caps.get(0).unwrap();
+            let in_fence = fence_ranges
+                .iter()
+                .any(|(s, e)| full_match.start() >= *s && full_match.end() <= *e);
+            if in_fence {
+                continue;
+            }
+            let prefix = &caps[1];
+            let raw_target = &caps[2];
+            let suffix = &caps[3];
+            if raw_target.starts_with("http://")
+                || raw_target.starts_with("https://")
+                || raw_target.starts_with("mailto:")
+                || raw_target.starts_with('#')
+            {
+                continue;
+            }
+            let (base_target, frag) = raw_target
+                .split_once('#')
+                .map_or((raw_target, ""), |(b, f)| (b, f));
+            if base_target.is_empty() {
+                continue;
+            }
+            let norm = util::normalize(&Path::new("/").join(parent_dir).join(base_target));
+            let resolved_rel = norm
+                .strip_prefix("/")
+                .unwrap_or(&norm)
+                .to_string_lossy()
+                .replace('\\', "/");
+
+            let replacement_base = if let Some(new_rel) = relocated.get(&resolved_rel) {
+                Some(relative_link(&file_rel, new_rel))
+            } else if pruned.contains(&resolved_rel) {
+                if resolved_rel.ends_with("/README.md")
+                    && (resolved_rel.ends_with("/knowledge/README.md")
+                        || resolved_rel == "development/knowledge/README.md")
+                {
+                    Some(relative_link(&file_rel, &docs_readme_path(t)))
+                } else {
+                    Some(external_replacement_for_pruned(&resolved_rel, t, release))
+                }
+            } else {
+                None
+            };
+
+            if let Some(new_base) = replacement_base {
+                let replacement = if frag.is_empty() || new_base.starts_with("https://") {
+                    new_base
+                } else {
+                    format!("{new_base}#{frag}")
+                };
+                if replacement != raw_target {
+                    next.push_str(&original[cursor..full_match.start()]);
+                    next.push_str(prefix);
+                    next.push_str(&replacement);
+                    next.push_str(suffix);
+                    cursor = full_match.end();
+                    changed = true;
+                }
+            }
+        }
+        next.push_str(&original[cursor..]);
+
+        // Also update inline backtick path mentions for relocated files in key entrypoints.
+        if matches!(
+            file_rel.as_str(),
+            "AGENTS.md" | "CLAUDE.md" | "CONTRIBUTING.md" | "CURRENT_STATE.md"
+        ) || file_rel.starts_with("docs/")
+            || file_rel.starts_with("development/")
+        {
+            for (old_p, new_p) in relocated {
+                let old_tick = format!("`{old_p}`");
+                let new_tick = format!("`{new_p}`");
+                if next.contains(&old_tick) {
+                    next = next.replace(&old_tick, &new_tick);
+                    changed = true;
+                }
+            }
+        }
+
+        if changed && next != original {
+            if !dry_run {
+                fs::write(&path, &next).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            rewritten.push(file_rel);
+        }
+    }
+    Ok(rewritten)
+}
+
+/// Synchronize a repository's project docs and external `Mat-Agh/knowledge` links.
+pub fn sync(factory: &Path, t: &Target, opts: &SyncOptions) -> Result<SyncReport, String> {
+    let release = resolve_release(&t.root, opts.tag.as_deref(), opts.offline);
+    let mut report = SyncReport {
+        release: Some(release.clone()),
+        ..Default::default()
+    };
+
+    if !opts.dry_run {
+        let init_rep = init(factory, t, true)?;
+        report.created = init_rep.created;
+    }
+
+    let (relocate, prune) = legacy_knowledge_actions(t);
+    let mut relocated_map = BTreeMap::new();
+    let mut pruned_set = BTreeSet::new();
+
+    for r in relocate {
+        if opts.dry_run {
+            relocated_map.insert(r.from.clone(), r.to.clone());
+            report.relocated.push(r);
+        } else {
+            match git_or_fs_move(&t.root, &r.from, &r.to) {
+                Ok(true) => {
+                    relocated_map.insert(r.from.clone(), r.to.clone());
+                    report.relocated.push(r);
+                }
+                Ok(false) => {
+                    report.warnings.push(format!(
+                        "kept {} because {} already exists with different content",
+                        r.from, r.to
+                    ));
+                }
+                Err(e) => report.warnings.push(e),
+            }
+        }
+    }
+
+    if !opts.keep_legacy {
+        for p in prune {
+            if opts.dry_run {
+                pruned_set.insert(p.clone());
+                report.pruned.push(p);
+            } else {
+                let full = t.root.join(&p);
+                if full.is_file() {
+                    fs::remove_file(&full).map_err(|e| format!("{}: {e}", full.display()))?;
+                    pruned_set.insert(p.clone());
+                    report.pruned.push(p);
+                }
+            }
+        }
+        if !opts.dry_run {
+            let dr = t.docs_root.trim_end_matches('/');
+            if dr != "." {
+                remove_empty_dirs_bottom_up(&t.root.join(dr).join("knowledge"));
+            } else {
+                remove_empty_dirs_bottom_up(&t.root.join("knowledge"));
+            }
+            remove_empty_dirs_bottom_up(&t.root.join("development/knowledge"));
+        }
+    }
+
+    report.rewritten_files = rewrite_markdown_links(
+        &t.root,
+        &relocated_map,
+        &pruned_set,
+        t,
+        &release,
+        opts.dry_run,
+    )?;
+    report.updated_entrypoints = sync_external_links(&t.root, t, &release, opts.dry_run)?;
+
+    if !opts.dry_run {
+        let dr = t.docs_root.trim_end_matches('/');
+        if dr != "." && t.root.join(dr).is_dir() {
+            let _ = docs_map::run(&docs_map::Options {
+                root: util::git_root(&t.root),
+                docs: dr.to_string(),
+                fix: true,
+                strict: false,
+                allow: vec![],
+            });
+        }
+    }
+
+    Ok(report)
+}
+
+pub fn main_stacks(_factory: &Path, json: bool) -> i32 {
+    if json {
+        let items: Vec<_> = STACK_MAPPINGS
+            .iter()
+            .map(|m| {
+                serde_json::json!({
+                    "stack": m.stack,
+                    "primary": m.primary,
+                    "shared": m.shared,
+                    "summary": m.summary,
+                    "latest_url": format!("https://github.com/{DEFAULT_KNOWLEDGE_REPO}/releases/latest"),
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&items).unwrap_or_else(|_| "[]".to_string())
+        );
+        return 0;
+    }
+    println!("Knowledge source: https://github.com/{DEFAULT_KNOWLEDGE_REPO} (latest release)");
+    println!();
+    for m in STACK_MAPPINGS {
+        println!(
+            "{:<22} -> primary: {:<40} | shared: {}",
+            m.stack,
+            m.primary.join(", "),
+            m.shared.join(", ")
+        );
+    }
+    0
 }
 
 pub fn main_plan(
@@ -748,356 +1550,336 @@ pub fn main_plan(
     apply: bool,
     files_only: bool,
 ) -> i32 {
-    let start =
-        root.unwrap_or_else(|| util::git_root(&std::env::current_dir().unwrap_or_default()));
-    let (roots, missing) = discovery::roots(&start, modules);
-    for path in &missing {
-        util::warn(format!("module unavailable: {}", path.display()));
+    let start = root.unwrap_or_else(|| env::current_dir().unwrap_or_default());
+    let (roots, missing_checkouts) = discovery::roots(&start, modules);
+    for m in &missing_checkouts {
+        eprintln!(
+            "missing submodule checkout (skipped): {}",
+            util::rel(&start, m)
+        );
     }
-    let targets: Vec<_> = roots
-        .iter()
-        .map(|root| {
-            target(
-                root,
-                stack.clone().filter(|_| !modules),
-                docs.clone().filter(|_| !modules),
-            )
-        })
-        .collect();
-    if apply && modules {
-        if !missing.is_empty() {
-            return 1;
-        }
-        for t in &targets {
-            if let Err(e) = plan(factory, t) {
-                util::warn(format!("{}: {e}", t.root.display()));
-                return 1;
-            }
-        }
-    }
-    let mut code = i32::from(!missing.is_empty());
-    for t in targets {
-        let r = &t.root;
-        let head = format!(
-            "{} (stack {}, docs {}/)",
-            t.root.display(),
+    for r in roots {
+        let t = target(&r, stack.as_deref(), docs.as_deref());
+        let label = util::rel(&start, &r);
+        let spec = stack_mapping(&t.stack);
+        println!(
+            "== {} (stack: {}, docs_root: {}, external: {} -> {}) ==",
+            label,
             t.stack,
-            t.docs_root
+            t.docs_root,
+            DEFAULT_KNOWLEDGE_REPO,
+            spec.primary.join(", ")
         );
         if apply {
             match init(factory, &t, files_only) {
+                Ok(rep) => {
+                    for p in &rep.created {
+                        println!("  + {p}");
+                    }
+                    for p in &rep.linked {
+                        println!("  ~ {p} (external knowledge links updated)");
+                    }
+                    println!(
+                        "  {} created, {} external links updated, {} existing",
+                        rep.created.len(),
+                        rep.linked.len(),
+                        rep.skipped.len()
+                    );
+                }
                 Err(e) => {
-                    eprintln!("pf: {}: {e}", r.display());
-                    code = 1;
-                }
-                Ok(a) => {
-                    println!(
-                        "Knowledge import {head}: created {} · merged into {}",
-                        a.created.len(),
-                        a.merged.len()
-                    );
-                    for c in &a.created {
-                        println!("  + {c}");
-                    }
-                    for (f, hs) in &a.merged {
-                        println!("  ~ {f}  (+ {})", hs.join(", "));
-                    }
-                    println!();
+                    eprintln!("FAIL {label}: {e}");
+                    return 1;
                 }
             }
-            continue;
-        }
-        match plan(factory, &t) {
-            Err(e) => {
-                eprintln!("pf: {}: {e}", r.display());
-                code = 1;
-            }
-            Ok(p) => {
-                let gaps = p.present.iter().filter(|x| !x.gaps.is_empty()).count();
-                println!("Knowledge plan {head}");
-                println!(
-                    "  present {} · missing {} · files missing sections {} · numbering conflicts {}",
-                    p.present.len(),
-                    p.missing.len(),
-                    gaps,
-                    p.conflicts.len()
-                );
-                for (want, taken) in &p.conflicts {
+        } else {
+            match plan(factory, &t) {
+                Ok(p) => {
+                    for f in &p.missing {
+                        println!("  + {f} (missing project scaffold)");
+                    }
+                    for r in &p.relocate {
+                        println!("  > {} -> {} ({})", r.from, r.to, r.reason);
+                    }
+                    for g in &p.prune_legacy {
+                        println!("  - {g} (legacy generic handbook -> Mat-Agh/knowledge)");
+                    }
+                    for e in &p.missing_external_links {
+                        println!("  ~ {e} (missing/outdated Mat-Agh/knowledge link)");
+                    }
                     println!(
-                        "  ! {want}  (number already used by {taken}; review which chapter should move, then update its inbound links)"
+                        "  {} present, {} missing scaffolds, {} relocations, {} legacy handbooks to prune, {} link updates",
+                        p.present.len(),
+                        p.missing.len(),
+                        p.relocate.len(),
+                        p.prune_legacy.len(),
+                        p.missing_external_links.len()
                     );
                 }
-                for x in &p.present {
-                    let role = if x.wanted != x.found {
-                        format!("  (plays {})", x.wanted)
-                    } else {
-                        String::new()
-                    };
-                    if !x.gaps.is_empty() {
-                        println!(
-                            "  ~ {}{role}  missing sections: {}",
-                            x.found,
-                            x.gaps.join("; ")
-                        );
-                    } else if !role.is_empty() {
-                        println!("  = {}{role}", x.found);
-                    }
+                Err(e) => {
+                    eprintln!("FAIL {label}: {e}");
+                    return 1;
                 }
-                for (m, _) in &p.missing {
-                    println!("  + {m}");
-                }
-                println!();
             }
         }
     }
-    if !apply {
-        println!(
-            "Import with: pf knowledge init. It creates the missing files (+) with the pack's content and appends the missing sections (~) to existing files, marked for review. It never overwrites or edits existing text. Then run pf docs-map --fix where the docs use the factory's routing format."
+    0
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn main_sync(
+    factory: &Path,
+    root: Option<PathBuf>,
+    stack: Option<String>,
+    docs: Option<String>,
+    modules: bool,
+    tag: Option<String>,
+    keep_legacy: bool,
+    dry_run: bool,
+    offline: bool,
+) -> i32 {
+    let start = root.unwrap_or_else(|| env::current_dir().unwrap_or_default());
+    let (roots, missing_checkouts) = discovery::roots(&start, modules);
+    for m in &missing_checkouts {
+        eprintln!(
+            "missing submodule checkout (skipped): {}",
+            util::rel(&start, m)
         );
     }
-    code
+    let opts = SyncOptions {
+        tag,
+        keep_legacy,
+        dry_run,
+        offline,
+    };
+    let mut exit = 0;
+    for r in roots {
+        let t = target(&r, stack.as_deref(), docs.as_deref());
+        let label = util::rel(&start, &r);
+        let spec = stack_mapping(&t.stack);
+        println!(
+            "== {} (stack: {}, docs_root: {}, external: {}) ==",
+            label,
+            t.stack,
+            t.docs_root,
+            spec.primary.join(", ")
+        );
+        match sync(factory, &t, &opts) {
+            Ok(rep) => {
+                if let Some(rel) = &rep.release {
+                    println!(
+                        "  source: {} @ {} ({})",
+                        rel.repo,
+                        rel.tag,
+                        if rel.resolved_live {
+                            "latest resolved live"
+                        } else {
+                            "configured/fallback"
+                        }
+                    );
+                }
+                for p in &rep.created {
+                    println!("  + {p}");
+                }
+                for m in &rep.relocated {
+                    println!("  > {} -> {}", m.from, m.to);
+                }
+                for p in &rep.pruned {
+                    println!("  - {p}");
+                }
+                for f in &rep.rewritten_files {
+                    println!("  ~ {f} (links updated)");
+                }
+                for e in &rep.updated_entrypoints {
+                    println!("  * {e} (knowledge ref updated)");
+                }
+                for w in &rep.warnings {
+                    eprintln!("  WARN: {w}");
+                }
+                println!(
+                    "  summary{}: {} created, {} relocated, {} pruned, {} link-updated, {} entrypoint updates",
+                    if dry_run { " (dry-run)" } else { "" },
+                    rep.created.len(),
+                    rep.relocated.len(),
+                    rep.pruned.len(),
+                    rep.rewritten_files.len(),
+                    rep.updated_entrypoints.len()
+                );
+            }
+            Err(e) => {
+                eprintln!("FAIL {label}: {e}");
+                exit = 1;
+            }
+        }
+    }
+    exit
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn factory() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    fn factory_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .to_path_buf()
     }
 
-    #[test]
-    fn every_stack_includes_the_base_and_its_overlay() {
-        let f = factory();
-        assert!(stacks(&f).contains(&"spring-kotlin-service".to_string()));
-        let s = template_set(&f, "spring-kotlin-service").unwrap();
-        assert!(s.contains_key("CURRENT_STATE.md"));
-        assert!(s.contains_key("docs/history/DEVELOPMENT_LOG.md"));
-        assert!(s.contains_key("docs/knowledge/03-clean-architecture-layers.md"));
-        let p = template_set(&f, "product-docs").unwrap();
-        assert!(!p.contains_key("docs/knowledge/15-code-samples-index.md"));
-        assert!(p.contains_key("docs/prd/_templates/PRD_TEMPLATE.md"));
-        assert!(template_set(&f, "nope").is_err());
-    }
-
-    fn scratch(tag: &str) -> PathBuf {
+    fn tmp_repo(name: &str) -> PathBuf {
         let n = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let d = std::env::temp_dir().join(format!("pf-know-{tag}-{n}"));
+        let d = env::temp_dir().join(format!("pf-knowledge-{name}-{n}"));
         fs::create_dir_all(&d).unwrap();
         assert!(util::run("git", &["init", "-q"], Some(&d)));
         d
     }
 
     #[test]
-    fn plan_counts_equivalents_and_init_never_overwrites() {
-        let d = scratch("eq");
-        fs::create_dir_all(d.join("doc/knowledge")).unwrap();
-        fs::write(d.join("CURRENT_STATE.md"), "# mine\n").unwrap();
-        fs::write(d.join("doc/knowledge/09-platform-shells.md"), "# 09 mine\n").unwrap();
-        fs::write(d.join("doc/IMPLEMENTATION_STATUS.md"), "# status\n").unwrap();
-        // A flat chapter in the docs root with the same number and topic.
-        fs::write(
-            d.join("doc/05-security.md"),
-            "# Security\n\n## Threat model and controls\n",
-        )
-        .unwrap();
-        let t = target(&d, Some("typescript-web".into()), Some("doc".into()));
-        let p = plan(&factory(), &t).unwrap();
-        assert!(p.conflicts.iter().any(|(w, f)| w
-            == "doc/knowledge/09-tools-scripts-and-commands.md"
-            && f == "doc/knowledge/09-platform-shells.md"));
-        assert!(
-            p.present
-                .iter()
-                .any(|x| x.wanted == "doc/features/IMPLEMENTATION_STATUS.md"
-                    && x.found == "doc/IMPLEMENTATION_STATUS.md"
-                    && x.gaps.is_empty())
-        );
-        assert!(
-            p.present
-                .iter()
-                .any(|x| x.wanted == "doc/knowledge/05-security.md"
-                    && x.found == "doc/05-security.md"
-                    && !x.gaps.is_empty())
-        );
-        let a = init(&factory(), &t, false).unwrap();
-        assert!(
-            a.created
-                .contains(&"doc/history/DEVELOPMENT_LOG.md".to_string())
-        );
-        assert!(
-            a.created
-                .contains(&"doc/knowledge/03-ui-design-system.md".to_string())
-        );
-        assert_eq!(
-            fs::read_to_string(d.join("CURRENT_STATE.md")).unwrap(),
-            "# mine\n"
-        );
-        let ui = fs::read_to_string(d.join("doc/knowledge/03-ui-design-system.md")).unwrap();
-        assert!(!ui.contains("{{DATE}}") && ui.contains("## Accessibility"));
-        // Existing knowledge files get the missing sections, below the original text.
-        let sec = fs::read_to_string(d.join("doc/05-security.md")).unwrap();
-        assert!(sec.starts_with("# Security\n\n## Threat model and controls\n"));
-        assert!(sec.contains("<!-- pf-knowledge:start pack=typescript-web"));
-        assert!(sec.contains("## Keys and environment variables"));
-        assert_eq!(sec.matches("## Threat model and controls").count(), 1);
-        // A second run changes nothing.
-        let again = init(&factory(), &t, false).unwrap();
-        assert!(again.created.is_empty() && again.merged.is_empty());
-        fs::remove_dir_all(&d).ok();
-    }
-
-    #[test]
-    fn section_matching_tolerates_numbering_and_wording() {
-        let tmpl = "# T\n\n## 1. Why this architecture exists\nx\n\n## Types and time\ny\n\n```\n## not a heading\n```\n\n## Related\nz\n";
-        let have = "# Mine\n\n## Why This Architecture Exists\n\n### Types, time\n";
-        assert!(covered(
-            "2. Classify before implementing",
-            &["2. Classification before implementation".into()]
-        ));
-        assert!(covered(
-            "3. Responsibilities by layer",
-            &["3. Clean Architecture responsibilities".into()]
-        ));
-        assert!(!covered("Event envelope", &["Producer pattern".into()]));
-        assert!(!covered("Schéma général", &["معماری سامانه".into()]));
-        assert!(missing_sections(tmpl, have).is_empty());
-        let gaps = missing_sections(tmpl, "# Mine\n");
-        let names: Vec<_> = gaps.iter().map(|(h, _)| h.as_str()).collect();
-        assert_eq!(names, ["1. Why this architecture exists", "Types and time"]);
-        assert!(gaps[1].1.starts_with("## Types and time\ny"));
-    }
-
-    #[test]
-    fn merge_keeps_routing_block_last_and_fixes_links() {
-        let d = scratch("merge");
-        let dev = d.join("docs/knowledge");
-        fs::create_dir_all(&dev).unwrap();
-        fs::write(
-            dev.join("03-spring-clean-architecture-layers.md"),
-            "# Layers\n",
-        )
-        .unwrap();
-        fs::write(
-            dev.join("02-kotlin-language-backend.md"),
-            "# Kotlin\n\n## Style\n\n<!-- documentation-routing:start -->\n## Documentation routing\n<!-- documentation-routing:end -->\n",
-        )
-        .unwrap();
-        let t = target(&d, Some("spring-kotlin-service".into()), None);
-        let p = plan(&factory(), &t).unwrap();
-        // Same number and topic under a different file name.
-        assert!(
-            p.present
-                .iter()
-                .any(|x| x.wanted == "docs/knowledge/02-kotlin-language.md"
-                    && x.found == "docs/knowledge/02-kotlin-language-backend.md")
-        );
-        let a = init(&factory(), &t, false).unwrap();
-        assert!(
-            !a.created
-                .contains(&"docs/knowledge/03-clean-architecture-layers.md".to_string())
-        );
-        let k = fs::read_to_string(dev.join("02-kotlin-language-backend.md")).unwrap();
-        let (body, routing) = k
-            .split_once("<!-- documentation-routing:start -->")
-            .unwrap();
-        assert!(body.contains("## Types and time") && body.contains("<!-- pf-knowledge:end -->"));
-        assert!(routing.contains("## Documentation routing") && !routing.contains("pf-knowledge"));
-        assert_eq!(k.matches("## Style").count(), 1);
-        // A created chapter links to the repo's own chapter 03, not the pack's name.
-        let p0 = fs::read_to_string(dev.join("00-engineering-principles.md")).unwrap();
-        assert!(p0.contains("(03-spring-clean-architecture-layers.md)"));
-        assert!(!p0.contains("(03-clean-architecture-layers.md)"));
-        fs::remove_dir_all(&d).ok();
-    }
-
-    #[test]
-    fn same_topic_under_another_number_is_present() {
-        let d = scratch("topic");
-        let dev = d.join("docs/knowledge");
-        fs::create_dir_all(&dev).unwrap();
-        fs::write(dev.join("17-client-cryptography.md"), "# Crypto\n").unwrap();
-        let t = target(&d, Some("kmp-android-client".into()), None);
-        let p = plan(&factory(), &t).unwrap();
-        assert!(
-            p.present
-                .iter()
-                .any(|x| x.wanted == "docs/knowledge/12-client-cryptography.md"
-                    && x.found == "docs/knowledge/17-client-cryptography.md")
-        );
-        fs::remove_dir_all(&d).ok();
-    }
-
-    #[test]
-    fn every_knowledge_link_resolves_after_a_fresh_import() {
-        for stack in stacks(&factory()) {
-            let d = scratch(&stack);
-            let t = target(&d, Some(stack.clone()), None);
-            init(&factory(), &t, false).unwrap();
-            let re = regex::Regex::new(r"\]\(([^)\s#]+)(#[^)]*)?\)").unwrap();
-            for f in files_under(&d) {
-                if !f.ends_with(".md") || f.starts_with(".git/") {
-                    continue;
-                }
-                let path = d.join(&f);
-                let text = fs::read_to_string(&path).unwrap();
-                let mut fence = false;
-                for line in text.lines() {
-                    if line.trim_start().starts_with("```") {
-                        fence = !fence;
-                    }
-                    if fence {
-                        continue;
-                    }
-                    for c in re.captures_iter(line) {
-                        let href = &c[1];
-                        if href.contains("://") {
-                            continue;
-                        }
-                        assert!(
-                            path.parent().unwrap().join(href).exists(),
-                            "{stack}: {f} links to missing {href}"
-                        );
-                    }
-                }
-            }
-            fs::remove_dir_all(&d).ok();
+    fn stack_mappings_cover_all_named_stacks() {
+        for name in [
+            "product",
+            "business",
+            "design",
+            "test",
+            "kotlin",
+            "kmp-android-client",
+            "spring-kotlin-service",
+            "php",
+            "javascript",
+            "typescript-web",
+            "python",
+            "rust",
+            "ai",
+        ] {
+            let m = stack_mapping(name);
+            assert_eq!(m.stack, name);
+            assert!(!m.primary.is_empty());
         }
-    }
-    #[test]
-    fn library_pages_are_imported_with_mapped_links_and_no_factory_routing() {
-        let d = scratch("lib");
-        let t = target(&d, Some("spring-kotlin-service".into()), None);
-        init(&factory(), &t, false).unwrap();
-        let events = fs::read_to_string(d.join("docs/knowledge/api/events.md")).unwrap();
-        // A link to another library page follows the pack map.
-        assert!(events.contains("](../05-events-messaging.md)"));
-        assert!(!events.contains("documentation-routing"));
-        let p0 = fs::read_to_string(d.join("docs/knowledge/00-engineering-principles.md")).unwrap();
-        assert!(p0.starts_with("# Spring service engineering principles"));
-        assert!(p0.contains("](03-clean-architecture-layers.md)"));
-        fs::remove_dir_all(&d).ok();
+        assert_eq!(stack_mapping("next").stack, "typescript-web");
+        assert_eq!(stack_mapping("spring-boot").stack, "spring-kotlin-service");
     }
 
     #[test]
-    fn every_library_page_is_in_some_pack() {
-        let f = factory();
-        let mapped: Vec<PathBuf> = stacks(&f)
-            .iter()
-            .flat_map(|s| pack_entries(&f, s).unwrap())
-            .map(|(_, src)| src)
-            .collect();
-        for page in files_under(&library(&f)) {
-            if page.ends_with("README.md") {
-                continue; // folder indexes; each project has its own
-            }
-            assert!(
-                mapped.contains(&library(&f).join(&page)),
-                "library page {page} is not imported by any stack pack"
-            );
-        }
+    fn init_scaffolds_project_docs_only_and_links_external_knowledge() {
+        let f = factory_root();
+        let d = tmp_repo("init");
+        fs::write(d.join("AGENTS.md"), "# Agent instructions\n").unwrap();
+        fs::write(d.join("pyproject.toml"), "[project]\nname = \"demo\"\n").unwrap();
+        let t = target(&d, None, None);
+        assert_eq!(t.stack, "python");
+
+        let rep = init_with_options(&f, &t, false, Some("v1.0.0"), true).unwrap();
+
+        assert!(d.join("CURRENT_STATE.md").is_file());
+        assert!(d.join("docs/README.md").is_file());
+        assert!(d.join("docs/reference/README.md").is_file());
+        assert!(!d.join("docs/knowledge").exists());
+        assert!(!rep.created.is_empty());
+
+        let docs_readme = fs::read_to_string(d.join("docs/README.md")).unwrap();
+        assert!(docs_readme.contains("Mat-Agh/knowledge"));
+        assert!(docs_readme.contains("stacks/python"));
+        assert!(docs_readme.contains("releases/latest"));
+
+        let agents = fs::read_to_string(d.join("AGENTS.md")).unwrap();
+        assert!(agents.contains("Mat-Agh/knowledge"));
+        assert!(agents.contains("stacks/python"));
+
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn sync_preserves_project_docs_and_prunes_generic_copies() {
+        let f = factory_root();
+        let d = tmp_repo("sync");
+        fs::write(
+            d.join("Cargo.toml"),
+            "[package]\nname = \"tool\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::create_dir_all(d.join("docs/knowledge/reference")).unwrap();
+        fs::create_dir_all(d.join("docs/knowledge/api")).unwrap();
+        fs::create_dir_all(d.join(".factory")).unwrap();
+        fs::write(
+            d.join(".factory/factory.yaml"),
+            "factory:\n  version: 2\nproduct:\n  name: Demo\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("AGENTS.md"),
+            "# Demo\nRead `docs/knowledge/09-tools-scripts-and-commands.md` and [symbols](docs/knowledge/reference/symbol-inventory.md) and [guide](docs/knowledge/00-engineering-principles.md).\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/00-engineering-principles.md"),
+            "# Generic\n",
+        )
+        .unwrap();
+        fs::write(d.join("docs/knowledge/api/events.md"), "# Generic events\n").unwrap();
+        fs::write(
+            d.join("docs/knowledge/09-tools-scripts-and-commands.md"),
+            "# Project Tools\n`cargo test`\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/reference/symbol-inventory.md"),
+            "# Custom Symbols\n",
+        )
+        .unwrap();
+        fs::write(d.join("docs/knowledge/DEV_SETUP.md"), "# Local Dev Setup\n").unwrap();
+        fs::write(d.join("docs/knowledge/CICD.md"), "# Repo CI\n").unwrap();
+        fs::write(d.join("docs/knowledge/custom-note.md"), "# Keep me safe\n").unwrap();
+
+        let rep = sync(
+            &f,
+            &target(&d, None, None),
+            &SyncOptions {
+                tag: Some("v1.0.0".to_string()),
+                keep_legacy: false,
+                dry_run: false,
+                offline: true,
+            },
+        )
+        .unwrap();
+
+        assert!(!d.join("docs/knowledge").exists());
+        assert!(d.join("docs/reference/symbol-inventory.md").is_file());
+        assert!(d.join("docs/reference/tools-and-commands.md").is_file());
+        assert!(d.join("docs/DEV_SETUP.md").is_file());
+        assert!(d.join("docs/CICD.md").is_file());
+        assert!(d.join("docs/reference/migrated/custom-note.md").is_file());
+        assert!(!rep.pruned.is_empty());
+
+        let agents = fs::read_to_string(d.join("AGENTS.md")).unwrap();
+        assert!(agents.contains("docs/reference/tools-and-commands.md"));
+        assert!(agents.contains("(docs/reference/symbol-inventory.md)"));
+        assert!(agents.contains(
+            "https://github.com/Mat-Agh/knowledge/blob/v1.0.0/shared/principles/README.md"
+        ));
+        assert!(agents.contains("stacks/rust"));
+
+        let yaml = fs::read_to_string(d.join(".factory/factory.yaml")).unwrap();
+        assert!(yaml.contains("knowledge:\n  repo: Mat-Agh/knowledge\n  release: v1.0.0"));
+
+        // Second sync is idempotent.
+        let rep2 = sync(
+            &f,
+            &target(&d, None, None),
+            &SyncOptions {
+                tag: Some("v1.0.0".to_string()),
+                keep_legacy: false,
+                dry_run: false,
+                offline: true,
+            },
+        )
+        .unwrap();
+        assert!(rep2.created.is_empty());
+        assert!(rep2.relocated.is_empty());
+        assert!(rep2.pruned.is_empty());
+        assert!(rep2.updated_entrypoints.is_empty());
+
+        fs::remove_dir_all(d).ok();
     }
 }

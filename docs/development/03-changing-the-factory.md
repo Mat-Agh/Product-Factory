@@ -27,8 +27,8 @@ a dated entry in [EVOLUTION_LOG](../status/EVOLUTION_LOG.md) and the affected ro
 | Any `pf` subcommand or flag | [09-tools-scripts-and-commands](09-tools-scripts-and-commands.md), [COMP-015](../components/COMP-015-pf-cli.md), and the matching component |
 | A new, moved or renamed document | put it under `docs/<area>/`; run `pf docs-map --fix --strict --allow kit/`; describe it in the area README's own text; add a route in the [link map](16-documentation-link-map.md) if agents need it |
 | A diagram | edit the inline ` ```mermaid ` block in the document, then run `pf diagrams check` and `pf diagrams validate` ([COMP-014](../components/COMP-014-diagrams.md)) |
-| Development knowledge (`docs/knowledge/`) | keep it generic; map every new page in at least one `kit/knowledge/stacks/<stack>/pack.map` (a test enforces it); update the folder README and [knowledge/README.md](../knowledge/README.md); if a page moves, update the pack maps |
-| A stack pack (`pack.map`, scaffolds) | [COMP-018](../components/COMP-018-knowledge-structure.md) stack table; the stack's handbook README and link map scaffolds |
+| Development & stack knowledge (`Mat-Agh/knowledge`) | update reusable guides, templates, and skills in [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge); keep [COMP-018](../components/COMP-018-knowledge-structure.md) and `cli/src/knowledge.rs` stack mappings in sync |
+| Project doc scaffolds (`kit/knowledge/`) | keep project-only (`CURRENT_STATE.md`, `architecture/`, `decisions/`, `features/`, `reference/`); never copy generic handbooks into `docs/knowledge/`; update [COMP-018](../components/COMP-018-knowledge-structure.md) |
 | A design decision | a new `decisions/ADR-NNN-*.md` and the [decisions index](../decisions/README.md) |
 
 ## Procedures
