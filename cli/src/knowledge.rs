@@ -738,12 +738,13 @@ fn is_generic_product_guide(name: &str) -> bool {
 
 fn docs_readme_path(t: &Target) -> String {
     let dr = t.docs_root.trim_end_matches('/');
+    if matches!(t.stack.as_str(), "product" | "product-docs")
+        && t.root.join("development/README.md").exists()
+    {
+        return "development/README.md".to_string();
+    }
     if dr == "." {
-        if t.root.join("development/README.md").exists() {
-            "development/README.md".to_string()
-        } else {
-            "README.md".to_string()
-        }
+        "README.md".to_string()
     } else {
         format!("{dr}/README.md")
     }
@@ -1216,14 +1217,64 @@ fn relative_link(from_file: &str, to_file: &str) -> String {
         parts.push(comp.as_os_str().to_string_lossy().into_owned());
     }
     if parts.is_empty() {
-        Path::new(to_file)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(to_file)
-            .to_string()
+        if to_file.is_empty() {
+            ".".to_string()
+        } else {
+            Path::new(to_file)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(to_file)
+                .to_string()
+        }
     } else {
         parts.join("/")
     }
+}
+
+enum RepoRelResolution {
+    Inside(String),
+    Outside { up_from_root: usize, tail: String },
+}
+
+fn resolve_relative_path(from_dir: &str, rel_target: &str) -> RepoRelResolution {
+    let mut segs: Vec<String> = from_dir
+        .split('/')
+        .filter(|c| !c.is_empty() && *c != ".")
+        .map(str::to_string)
+        .collect();
+    let mut outside_up = 0usize;
+    for comp in rel_target.split('/') {
+        match comp {
+            "" | "." => {}
+            ".." => {
+                if segs.pop().is_none() {
+                    outside_up += 1;
+                }
+            }
+            other => segs.push(other.to_string()),
+        }
+    }
+    let tail = segs.join("/");
+    if outside_up > 0 {
+        RepoRelResolution::Outside {
+            up_from_root: outside_up,
+            tail,
+        }
+    } else {
+        RepoRelResolution::Inside(tail)
+    }
+}
+
+fn format_outside_link(from_file: &str, up_from_root: usize, tail: &str) -> String {
+    let depth = Path::new(from_file)
+        .parent()
+        .map(|p| p.components().count())
+        .unwrap_or(0);
+    let mut parts = vec!["..".to_string(); depth + up_from_root];
+    if !tail.is_empty() {
+        parts.push(tail.to_string());
+    }
+    parts.join("/")
 }
 
 fn external_replacement_for_pruned(
@@ -1302,10 +1353,15 @@ fn rewrite_markdown_links(
     if relocated.is_empty() && pruned.is_empty() {
         return Ok(vec![]);
     }
+    let orig_by_current: BTreeMap<&str, &str> = relocated
+        .iter()
+        .map(|(old_p, new_p)| (new_p.as_str(), old_p.as_str()))
+        .collect();
     let mut md_files = Vec::new();
     collect_repo_markdown_files(root, root, &mut md_files);
     md_files.sort();
     let mut rewritten = Vec::new();
+    let dr = t.docs_root.trim_end_matches('/');
 
     for path in md_files {
         let file_rel = path
@@ -1313,11 +1369,30 @@ fn rewrite_markdown_links(
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
+        let (orig_rel, target_rel) = if dry_run {
+            let target = relocated
+                .get(&file_rel)
+                .map(String::as_str)
+                .unwrap_or(file_rel.as_str());
+            (file_rel.as_str(), target)
+        } else {
+            let orig = orig_by_current
+                .get(file_rel.as_str())
+                .copied()
+                .unwrap_or(file_rel.as_str());
+            (orig, file_rel.as_str())
+        };
+        let orig_dir = Path::new(orig_rel)
+            .parent()
+            .unwrap_or(Path::new(""))
+            .to_string_lossy()
+            .replace('\\', "/");
+        let file_moved = orig_rel != target_rel;
+
         let original = match fs::read_to_string(&path) {
             Ok(s) => s,
             Err(_) => continue,
         };
-        let parent_dir = Path::new(&file_rel).parent().unwrap_or(Path::new(""));
         // Compute fenced code ranges so code snippets are left untouched.
         let fence_ranges: Vec<(usize, usize)> = FENCE_RE
             .find_iter(&original)
@@ -1343,6 +1418,8 @@ fn rewrite_markdown_links(
                 || raw_target.starts_with("https://")
                 || raw_target.starts_with("mailto:")
                 || raw_target.starts_with('#')
+                || raw_target.starts_with('/')
+                || raw_target.starts_with('<')
             {
                 continue;
             }
@@ -1352,26 +1429,46 @@ fn rewrite_markdown_links(
             if base_target.is_empty() {
                 continue;
             }
-            let norm = util::normalize(&Path::new("/").join(parent_dir).join(base_target));
-            let resolved_rel = norm
-                .strip_prefix("/")
-                .unwrap_or(&norm)
-                .to_string_lossy()
-                .replace('\\', "/");
+            let had_trailing_slash = base_target.ends_with('/');
 
-            let replacement_base = if let Some(new_rel) = relocated.get(&resolved_rel) {
-                Some(relative_link(&file_rel, new_rel))
-            } else if pruned.contains(&resolved_rel) {
-                if resolved_rel.ends_with("/README.md")
-                    && (resolved_rel.ends_with("/knowledge/README.md")
-                        || resolved_rel == "development/knowledge/README.md")
-                {
-                    Some(relative_link(&file_rel, &docs_readme_path(t)))
-                } else {
-                    Some(external_replacement_for_pruned(&resolved_rel, t, release))
+            let replacement_base = match resolve_relative_path(&orig_dir, base_target) {
+                RepoRelResolution::Inside(resolved_rel) => {
+                    if let Some(new_rel) = relocated.get(&resolved_rel) {
+                        Some(relative_link(target_rel, new_rel))
+                    } else if pruned.contains(&resolved_rel) {
+                        if resolved_rel == "development/knowledge/README.md"
+                            && root.join("development/README.md").exists()
+                        {
+                            Some(relative_link(target_rel, "development/README.md"))
+                        } else if resolved_rel.ends_with("/README.md")
+                            && (resolved_rel.ends_with("/knowledge/README.md")
+                                || resolved_rel == "development/knowledge/README.md")
+                        {
+                            Some(relative_link(target_rel, &docs_readme_path(t)))
+                        } else {
+                            Some(external_replacement_for_pruned(&resolved_rel, t, release))
+                        }
+                    } else if file_moved {
+                        let mut rebased = relative_link(target_rel, &resolved_rel);
+                        if had_trailing_slash && !rebased.ends_with('/') {
+                            rebased.push('/');
+                        }
+                        Some(rebased)
+                    } else {
+                        None
+                    }
                 }
-            } else {
-                None
+                RepoRelResolution::Outside { up_from_root, tail } => {
+                    if file_moved {
+                        let mut rebased = format_outside_link(target_rel, up_from_root, &tail);
+                        if had_trailing_slash && !rebased.ends_with('/') {
+                            rebased.push('/');
+                        }
+                        Some(rebased)
+                    } else {
+                        None
+                    }
+                }
             };
 
             if let Some(new_base) = replacement_base {
@@ -1393,11 +1490,14 @@ fn rewrite_markdown_links(
         next.push_str(&original[cursor..]);
 
         // Also update inline backtick path mentions for relocated files in key entrypoints.
+        let under_docs_root =
+            dr != "." && !dr.is_empty() && file_rel.starts_with(&format!("{dr}/"));
         if matches!(
             file_rel.as_str(),
-            "AGENTS.md" | "CLAUDE.md" | "CONTRIBUTING.md" | "CURRENT_STATE.md"
+            "AGENTS.md" | "CLAUDE.md" | "CONTRIBUTING.md" | "CURRENT_STATE.md" | "README.md"
         ) || file_rel.starts_with("docs/")
             || file_rel.starts_with("development/")
+            || under_docs_root
         {
             for (old_p, new_p) in relocated {
                 let old_tick = format!("`{old_p}`");
@@ -1427,15 +1527,17 @@ pub fn sync(factory: &Path, t: &Target, opts: &SyncOptions) -> Result<SyncReport
         ..Default::default()
     };
 
-    if !opts.dry_run {
-        let init_rep = init(factory, t, true)?;
-        report.created = init_rep.created;
-    }
+    let dr = t.docs_root.trim_end_matches('/');
+    let is_product_docs = matches!(t.stack.as_str(), "product" | "product-docs");
+    let has_existing_product_docs = is_product_docs
+        && (t.root.join(docs_readme_path(t)).is_file() || t.root.join("product").is_dir());
 
     let (relocate, prune) = legacy_knowledge_actions(t);
     let mut relocated_map = BTreeMap::new();
     let mut pruned_set = BTreeSet::new();
 
+    // Relocate repository-specific docs BEFORE init() creates starter templates so
+    // existing files like docs/knowledge/reference/README.md take precedence cleanly.
     for r in relocate {
         if opts.dry_run {
             relocated_map.insert(r.from.clone(), r.to.clone());
@@ -1457,6 +1559,11 @@ pub fn sync(factory: &Path, t: &Target, opts: &SyncOptions) -> Result<SyncReport
         }
     }
 
+    if !opts.dry_run && !has_existing_product_docs {
+        let init_rep = init_with_options(factory, t, true, opts.tag.as_deref(), opts.offline)?;
+        report.created = init_rep.created;
+    }
+
     if !opts.keep_legacy {
         for p in prune {
             if opts.dry_run {
@@ -1472,7 +1579,6 @@ pub fn sync(factory: &Path, t: &Target, opts: &SyncOptions) -> Result<SyncReport
             }
         }
         if !opts.dry_run {
-            let dr = t.docs_root.trim_end_matches('/');
             if dr != "." {
                 remove_empty_dirs_bottom_up(&t.root.join(dr).join("knowledge"));
             } else {
@@ -1492,17 +1598,21 @@ pub fn sync(factory: &Path, t: &Target, opts: &SyncOptions) -> Result<SyncReport
     )?;
     report.updated_entrypoints = sync_external_links(&t.root, t, &release, opts.dry_run)?;
 
-    if !opts.dry_run {
-        let dr = t.docs_root.trim_end_matches('/');
-        if dr != "." && t.root.join(dr).is_dir() {
-            let _ = docs_map::run(&docs_map::Options {
-                root: util::git_root(&t.root),
-                docs: dr.to_string(),
-                fix: true,
-                strict: false,
-                allow: vec![],
-            });
-        }
+    // Existing bilingual product-docs trees maintain strict paired .fa.md indexes
+    // verified by repo-specific tooling; do not inject .fa.md links into READMEs.
+    if !opts.dry_run
+        && !has_existing_product_docs
+        && !is_product_docs
+        && dr != "."
+        && t.root.join(dr).is_dir()
+    {
+        let _ = docs_map::run(&docs_map::Options {
+            root: util::git_root(&t.root),
+            docs: dr.to_string(),
+            fix: true,
+            strict: false,
+            allow: vec![],
+        });
     }
 
     Ok(report)
@@ -1879,6 +1989,142 @@ mod tests {
         assert!(rep2.relocated.is_empty());
         assert!(rep2.pruned.is_empty());
         assert!(rep2.updated_entrypoints.is_empty());
+
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn sync_rebases_moved_file_links_and_preserves_reference_readme() {
+        let f = factory_root();
+        let d = tmp_repo("rebase-links");
+        fs::write(
+            d.join("build.gradle.kts"),
+            "plugins { kotlin(\"jvm\") version \"2.0.0\" }\n",
+        )
+        .unwrap();
+        fs::create_dir_all(d.join("docs/knowledge/reference")).unwrap();
+        fs::create_dir_all(d.join("docs/architecture")).unwrap();
+        fs::write(
+            d.join("docs/architecture/BACKEND_OVERVIEW.md"),
+            "# Backend\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/reference/README.md"),
+            "# Custom Repo Reference\n\nKeep this custom index.\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/08-build-ci.md"),
+            "# Build & CI\n\nSee [Backend](../architecture/BACKEND_OVERVIEW.md).\n",
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/CICD.md"),
+            concat!(
+                "# CI/CD\n\n",
+                "- [Backend](../architecture/BACKEND_OVERVIEW.md)\n",
+                "- [Build](08-build-ci.md)\n",
+                "- [Guide](00-engineering-principles.md)\n",
+                "- [Client](../../../Daria-Connect/docs/README.md)\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            d.join("docs/knowledge/00-engineering-principles.md"),
+            "# Generic\n",
+        )
+        .unwrap();
+
+        let rep = sync(
+            &f,
+            &target(&d, Some("spring-kotlin-service"), Some("docs")),
+            &SyncOptions {
+                tag: Some("v1.1.0".to_string()),
+                keep_legacy: false,
+                dry_run: false,
+                offline: true,
+            },
+        )
+        .unwrap();
+
+        assert!(rep.warnings.is_empty(), "warnings: {:?}", rep.warnings);
+        assert!(!d.join("docs/knowledge").exists());
+        let ref_readme = fs::read_to_string(d.join("docs/reference/README.md")).unwrap();
+        assert!(ref_readme.contains("Custom Repo Reference"));
+
+        let cicd = fs::read_to_string(d.join("docs/CICD.md")).unwrap();
+        assert!(
+            cicd.contains("(architecture/BACKEND_OVERVIEW.md)"),
+            "{cicd}"
+        );
+        assert!(
+            cicd.contains("(reference/migrated/08-build-ci.md)"),
+            "{cicd}"
+        );
+        assert!(
+            cicd.contains(
+                "https://github.com/Mat-Agh/knowledge/blob/v1.1.0/shared/principles/README.md"
+            ),
+            "{cicd}"
+        );
+        assert!(
+            cicd.contains("(../../Daria-Connect/docs/README.md)"),
+            "{cicd}"
+        );
+
+        let build_ci =
+            fs::read_to_string(d.join("docs/reference/migrated/08-build-ci.md")).unwrap();
+        assert!(
+            build_ci.contains("(../../architecture/BACKEND_OVERVIEW.md)"),
+            "{build_ci}"
+        );
+
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn sync_preserves_bilingual_product_docs_index_and_targets_development_readme() {
+        let f = factory_root();
+        let d = tmp_repo("product-docs");
+        fs::create_dir_all(d.join("product")).unwrap();
+        fs::create_dir_all(d.join("development/knowledge")).unwrap();
+        fs::write(d.join("README.md"), "# Product Repo\n").unwrap();
+        fs::write(d.join("AGENTS.md"), "# Agents\n").unwrap();
+        fs::write(d.join("development/README.md"), "# Development\n").unwrap();
+        fs::write(d.join("development/knowledge/CICD.md"), "# CI\n").unwrap();
+        let prod_readme = "# Product\n\n- [Vision](VISION.md)\n";
+        fs::write(d.join("product/README.md"), prod_readme).unwrap();
+        fs::write(d.join("product/README.fa.md"), "# محصول\n").unwrap();
+        fs::write(d.join("product/VISION.md"), "# Vision\n").unwrap();
+        fs::write(d.join("product/VISION.fa.md"), "# چشم‌انداز\n").unwrap();
+
+        let rep = sync(
+            &f,
+            &target(&d, Some("product-docs"), Some("product")),
+            &SyncOptions {
+                tag: Some("v1.1.0".to_string()),
+                keep_legacy: false,
+                dry_run: false,
+                offline: true,
+            },
+        )
+        .unwrap();
+
+        assert!(rep.created.is_empty());
+        assert!(
+            !d.join("product/architecture/CONFORMANCE_LEDGER.md")
+                .exists()
+        );
+        assert!(!d.join("product/reference").exists());
+        assert_eq!(
+            fs::read_to_string(d.join("product/README.md")).unwrap(),
+            prod_readme
+        );
+        assert!(d.join("development/CICD.md").is_file());
+        assert!(!d.join("development/knowledge").exists());
+        let dev_readme = fs::read_to_string(d.join("development/README.md")).unwrap();
+        assert!(dev_readme.contains("Mat-Agh/knowledge"));
 
         fs::remove_dir_all(d).ok();
     }
