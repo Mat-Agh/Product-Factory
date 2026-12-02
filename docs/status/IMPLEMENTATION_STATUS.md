@@ -2,7 +2,7 @@
 
 **Status:** Active audit record
 **Last updated:** 2026-12-02
-**Factory revision:** CLI 3.0.2 Product Factory v3.0.2 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
+**Factory revision:** CLI 3.0.3 Product Factory v3.0.3 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
 still open. Update it in the same commit as any change to a component or its

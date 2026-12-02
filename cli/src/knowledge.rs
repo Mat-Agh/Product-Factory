@@ -27,6 +27,8 @@ const STACKS: &str = "kit/knowledge/stacks";
 static LINK_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(\!?\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))"#).unwrap());
 static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)```.*?```").unwrap());
+static SCHEME_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]*:").unwrap());
 
 /// Mapping from a Product Factory stack identifier to `Mat-Agh/knowledge`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1414,9 +1416,7 @@ fn rewrite_markdown_links(
             let prefix = &caps[1];
             let raw_target = &caps[2];
             let suffix = &caps[3];
-            if raw_target.starts_with("http://")
-                || raw_target.starts_with("https://")
-                || raw_target.starts_with("mailto:")
+            if SCHEME_RE.is_match(raw_target)
                 || raw_target.starts_with('#')
                 || raw_target.starts_with('/')
                 || raw_target.starts_with('<')
@@ -2016,7 +2016,7 @@ mod tests {
         .unwrap();
         fs::write(
             d.join("docs/knowledge/08-build-ci.md"),
-            "# Build & CI\n\nSee [Backend](../architecture/BACKEND_OVERVIEW.md).\n",
+            "# Build & CI\n\nSee [Backend](../architecture/BACKEND_OVERVIEW.md) and [L7](file:///abs/Main.kt#L7).\n",
         )
         .unwrap();
         fs::write(
@@ -2079,6 +2079,7 @@ mod tests {
             build_ci.contains("(../../architecture/BACKEND_OVERVIEW.md)"),
             "{build_ci}"
         );
+        assert!(build_ci.contains("(file:///abs/Main.kt#L7)"), "{build_ci}");
 
         fs::remove_dir_all(d).ok();
     }

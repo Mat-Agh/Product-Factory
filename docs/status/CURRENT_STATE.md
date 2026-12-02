@@ -1,6 +1,6 @@
 # Current repository state
 
-**Status:** Active — Product Factory v3.0.2
+**Status:** Active — Product Factory v3.0.3
 **Last updated:** 2026-12-02
 
 This repository owns the Product Factory: an agentic pipeline that takes a product

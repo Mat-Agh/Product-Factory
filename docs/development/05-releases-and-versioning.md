@@ -13,7 +13,7 @@ The factory uses semantic versions for production releases. A signed `vX.Y.Z` ta
 | MINOR | New lane, agent, lens, command, descriptor key with a default, script |
 | PATCH | Wording, checklists, bug fixes, docs |
 
-The current production release is [`v3.0.2`](https://github.com/Mat-Agh/product-factory/releases/tag/v3.0.2). It fixes `pf knowledge sync` link rebasing across relocated files, preserves existing `docs/reference/` indexes before template scaffolding, targets `development/README.md` for existing bilingual `product-docs` trees without injecting `.fa.md` links, and keeps the `v3.0.0` extraction of reusable development/stack knowledge into [`Mat-Agh/knowledge`](https://github.com/Mat-Agh/knowledge). See the [implementation status](../status/IMPLEMENTATION_STATUS.md) for verified features and live checks.
+The current production release is [`v3.0.3`](https://github.com/Mat-Agh/product-factory/releases/tag/v3.0.3). It fixes `pf knowledge sync` URI scheme preservation (`file:///` links in reference docs), link rebasing across relocated files, pre-scaffold preservation of `docs/reference/` indexes, and targeting `development/README.md` for existing bilingual `product-docs` trees. See the [implementation status](../status/IMPLEMENTATION_STATUS.md) for verified features and live checks.
 
 ## Releasing the factory
 

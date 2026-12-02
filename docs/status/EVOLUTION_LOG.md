@@ -6,6 +6,10 @@
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
 
+## 2026-12-02 — Product Factory v3.0.3: Preserve URI scheme targets (`file://`) during `pf knowledge sync`
+
+- **General URI scheme preservation (`cli/src/knowledge.rs`):** `rewrite_markdown_links` now skips all RFC 3986 scheme targets (`SCHEME_RE`: `file://`, `mailto:`, `https:`, etc.) rather than only `http://`, `https://`, and `mailto:`. Prevents `file:///` source line links inside relocated `docs/reference/*.md` files from being rewritten as broken relative `../knowledge/reference/file:/...` paths.
+
 ## 2026-12-02 — Product Factory v3.0.2: `pf knowledge sync` link rebasing and bilingual `product-docs` preservation
 
 - **Relocation-before-scaffold & original-depth link rebasing (`cli/src/knowledge.rs`):** `pf knowledge sync` now relocates existing repository-specific files under `docs/knowledge/` before calling `init_with_options`, preventing starter `docs/reference/README.md` templates from blocking migration of curated indexes. `rewrite_markdown_links` resolves targets from each moved file's original directory, rebasing intra-repo links to unmoved files as well as sibling-repo links climbing above the repository root.
