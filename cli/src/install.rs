@@ -283,6 +283,10 @@ pub fn module(factory: &Path, target: &Path, workspace: &Path, no_attribution: b
         warn(e);
         return 1;
     }
+    if let Err(e) = ensure_factory_gitignore(&root) {
+        warn(e);
+        return 1;
+    }
     graph::install(&root);
     println!(
         "Done. Nothing was committed. Sessions opened in {rel} now use the workspace factory."
@@ -586,23 +590,7 @@ pub fn project(
             "Python .factory/docs-map.py (now: pf docs-map)",
         );
 
-        let gi = root.join(".gitignore");
-        let mut ignore = fs::read_to_string(&gi).unwrap_or_default();
-        let mut added = Vec::new();
-        for pattern in [".factory/jobs/", ".factory/memory/"] {
-            if !ignore.lines().any(|l| l.trim() == pattern) {
-                if !ignore.is_empty() && !ignore.ends_with('\n') {
-                    ignore.push('\n');
-                }
-                ignore.push_str(pattern);
-                ignore.push('\n');
-                added.push(pattern);
-            }
-        }
-        if !added.is_empty() {
-            fs::write(&gi, &ignore).map_err(|e| e.to_string())?;
-            say(format!("added {} to .gitignore", added.join(", ")));
-        }
+        ensure_factory_gitignore(&root)?;
 
         let source = if bundle::revision(factory).is_some() {
             bundle::SOURCE_URL.into()
@@ -667,6 +655,33 @@ pub fn project(
         warn("Put pf on PATH before starting an agent session so the guard hook can run.");
     }
     0
+}
+
+fn ensure_factory_gitignore(root: &Path) -> Result<(), String> {
+    if !discovery::local_path(root, Path::new(".gitignore")) {
+        return Err(format!(
+            "Unsafe install path: {}",
+            root.join(".gitignore").display()
+        ));
+    }
+    let gi = root.join(".gitignore");
+    let mut ignore = fs::read_to_string(&gi).unwrap_or_default();
+    let mut added = Vec::new();
+    for pattern in [".factory/jobs/", ".factory/memory/"] {
+        if !ignore.lines().any(|l| l.trim() == pattern) {
+            if !ignore.is_empty() && !ignore.ends_with('\n') {
+                ignore.push('\n');
+            }
+            ignore.push_str(pattern);
+            ignore.push('\n');
+            added.push(pattern);
+        }
+    }
+    if !added.is_empty() {
+        fs::write(&gi, &ignore).map_err(|e| e.to_string())?;
+        say(format!("added {} to .gitignore", added.join(", ")));
+    }
+    Ok(())
 }
 
 fn prepare_knowledge(factory: &Path, root: &Path) {
@@ -845,11 +860,39 @@ pub fn user(factory: &Path, with_guard: bool) -> i32 {
     let claude_md = home.join("CLAUDE.md");
     let line = format!("@{}", factory.join("docs/operator/USER.md").display());
     let text = fs::read_to_string(&claude_md).unwrap_or_default();
-    if !text.lines().any(|l| l == line) {
-        let _ = fs::write(
-            &claude_md,
-            format!("{text}\n# Product Factory operator profile\n{line}\n"),
-        );
+    let has_target = text.lines().any(|l| l == line);
+    let has_stale_import = text.lines().any(|l| {
+        let t = l.trim();
+        t.starts_with('@') && t.ends_with("/docs/operator/USER.md") && t != line
+    });
+    if !has_target || has_stale_import {
+        let mut cleaned = Vec::new();
+        let mut prev_header = false;
+        for raw in text.lines() {
+            let trimmed = raw.trim();
+            if trimmed == "# Product Factory operator profile" {
+                prev_header = true;
+                continue;
+            }
+            if trimmed.starts_with('@') && trimmed.ends_with("/docs/operator/USER.md") {
+                prev_header = false;
+                continue;
+            }
+            if prev_header && !trimmed.is_empty() {
+                cleaned.push("# Product Factory operator profile");
+            }
+            prev_header = false;
+            cleaned.push(raw);
+        }
+        while cleaned.last().is_some_and(|l| l.trim().is_empty()) {
+            cleaned.pop();
+        }
+        let mut body = cleaned.join("\n");
+        if !body.is_empty() {
+            body.push_str("\n\n");
+        }
+        body.push_str(&format!("# Product Factory operator profile\n{line}\n"));
+        let _ = fs::write(&claude_md, body);
         say(format!(
             "imported docs/operator/USER.md into {}",
             claude_md.display()

@@ -1,10 +1,15 @@
 # Evolution log
 
 **Status:** Active — append-only
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
+
+## 2026-12-02 — Product Factory v3.0.1: Claude user profile dedupe and module gitignore hygiene
+
+- **Clean `CLAUDE.md` operator import upgrade:** `pf install user` (`cli/src/install.rs`) replaces older `@.../docs/operator/USER.md` path imports when upgrading across Factory checkout locations instead of leaving stale broken imports alongside the active one.
+- **Module `.gitignore` parity:** `pf install module` now invokes shared `ensure_factory_gitignore()` so child modules ignore `.factory/jobs/` and `.factory/memory/`.
 
 ## 2026-12-01 — Product Factory v3.0.0: Central `Mat-Agh/knowledge` repository, `pf knowledge sync`, and Cursor reviewer parity
 

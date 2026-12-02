@@ -1,8 +1,8 @@
 # Product Factory implementation status
 
 **Status:** Active audit record
-**Last updated:** 2026-12-01
-**Factory revision:** CLI 3.0.0 Product Factory v3.0.0 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
+**Last updated:** 2026-12-02
+**Factory revision:** CLI 3.0.1 Product Factory v3.0.1 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
 still open. Update it in the same commit as any change to a component or its
