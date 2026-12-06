@@ -29,7 +29,7 @@ stateDiagram-v2
   direction TB
   [*] --> triage: claim job folder
   triage --> needs_human: blocking question or duplicate
-  triage --> first: lane chosen, worktree created
+  triage --> first: lane chosen, job branch prepared
   state "first stage of the lane" as first
   first --> discovery
   first --> repro
@@ -67,9 +67,15 @@ stateDiagram-v2
   repro --> needs_human: NOT REPRODUCED
   needs_human --> build: rework, resumes reset
   pr_open --> build: rework
-  pr_open --> done: merged, then clean
-  pr_open --> closed: closed, then clean
 ```
+
+## Checkout policy
+
+In `worktree` mode (the default), each job uses an isolated checkout.
+In `in-place` mode, `pf job prepare` requires a clean base checkout and creates
+the job branch there. The saved `worktree` field identifies the actual
+checkout in either mode. A parked job holds its checkout until the operator switches the clean
+checkout to the base branch. Resume or rework requires the recorded job branch.
 
 ## Guards
 
@@ -131,11 +137,11 @@ Changing any first-line format is a **breaking change** to the factory. See
 
 | Resource | Scheme |
 |---|---|
-| Branch | `vcs.branch_template` (default `factory/<job-id>`; `{kind}/{job-id}` for GitFlow repos) |
+| Branch | `vcs.branch_template` (new drafts use `{kind}/{job-id}`; older descriptors retain their configured naming) |
 | Worktree | root module: `../<name>-factory/<job-id>/`; module: `../<name>-factory/<area>/<job-id>/`, outside the workspace. A module in a shared Git history uses the owning repository worktree plus the module subpath |
 | Ports | `surfaces.ui.port_base + 10·n + k`, with k = 0 engineer, 1 ux, 2 ui, 3 tester, and n = the job number |
 | Browser sessions | `<job-id>-<role>` |
-| Engineer identity | named `engineer-<job-id>` so the coordinator can resume it with `SendMessage` |
+| Engineer identity | named `engineer-<job-id>` for later handoff |
 
 ## Knowledge evidence
 

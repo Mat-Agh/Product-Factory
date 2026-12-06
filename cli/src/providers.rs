@@ -338,19 +338,26 @@ fn run(root: &Path, id: &str, role: &str, allow_api: bool) -> Result<i32, String
     let config = load(root)?;
     let (dir, state) = job::context(root, id)?;
     let artifact = role_artifact(&state, role)?;
-    let role_rel = Path::new(".claude/agents").join(format!("{role}.md"));
-    let skill_rel = Path::new(".claude/skills/factory");
     let checkout = Path::new(
         state["kit_checkout"]
             .as_str()
             .unwrap_or_else(|| root.to_str().unwrap_or_default()),
     );
-    let kit_checkout =
-        if discovery::local_path(checkout, &role_rel) && checkout.join(&role_rel).is_file() {
-            checkout
-        } else {
-            root
-        };
+    let (kit_checkout, role_rel, skill_rel) = [
+        (checkout, runtime::HERMES_ROLES, runtime::HERMES_SKILL),
+        (root, runtime::HERMES_ROLES, runtime::HERMES_SKILL),
+        (checkout, ".claude/agents", ".claude/skills/factory"),
+        (root, ".claude/agents", ".claude/skills/factory"),
+    ]
+    .into_iter()
+    .find_map(|(checkout, roles, skill)| {
+        let role_rel = Path::new(roles).join(format!("{role}.md"));
+        (discovery::local_path(checkout, &role_rel) && checkout.join(&role_rel).is_file())
+            .then_some((checkout, role_rel, Path::new(skill)))
+    })
+    .ok_or(
+        "Factory role unavailable. Install the Hermes project kit (pf install project --hermes).",
+    )?;
     if !discovery::local_path(kit_checkout, &role_rel)
         || !discovery::local_path(kit_checkout, skill_rel)
     {

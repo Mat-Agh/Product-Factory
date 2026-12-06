@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -51,22 +50,6 @@ pub fn agent_files(factory: &Path) -> Vec<PathBuf> {
 /// because its links only resolve inside the factory repo.
 pub fn shipped_constitution(text: &str) -> String {
     ROUTING.replace_all(text, "\n").into_owned()
-}
-
-/// Copy a directory tree, following symlinks (the kit links the constitution from docs/).
-fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(dst)?;
-    for e in fs::read_dir(src)? {
-        let e = e?;
-        let from = e.path();
-        let to = dst.join(e.file_name());
-        if fs::metadata(&from)?.is_dir() {
-            copy_tree(&from, &to)?
-        } else {
-            fs::copy(&from, &to).map(|_| ())?
-        }
-    }
-    Ok(())
 }
 
 /// Add the guard hook to a settings.json, removing legacy Python-guard entries. Returns a message.
@@ -146,10 +129,10 @@ pub fn no_attribution_value() -> Value {
 /// Set `attribution` to hide AI trailers and PR lines. Returns a message.
 pub fn merge_attribution(settings: &Path) -> Result<String, String> {
     let mut v: Value = match fs::read_to_string(settings) {
-        Ok(s) if !s.trim().is_empty() => {
-            serde_json::from_str(&s).map_err(|e| format!("{}: {e}", settings.display()))?
-        }
-        _ => json!({}),
+        Ok(s) if s.trim().is_empty() => json!({}),
+        Ok(s) => serde_json::from_str(&s).map_err(|e| format!("{}: {e}", settings.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+        Err(e) => return Err(format!("{}: {e}", settings.display())),
     };
     let obj = v
         .as_object_mut()
@@ -169,76 +152,14 @@ pub fn merge_attribution(settings: &Path) -> Result<String, String> {
     ))
 }
 
-/// The Claude Code side of an install: the /factory skill with the constitution, the
-/// agents, the always-on factory rule, the guard hook and the attribution policy.
-fn install_claude_kit(
+/// Install repository guidance in an independently opened workspace module.
+pub fn module(
     factory: &Path,
-    root: &Path,
-    roles: &[runtime::Role],
-    attribution_none: bool,
-) -> Result<(), String> {
-    let kit = kit(factory);
-    let skill = root.join(".claude/skills/factory");
-    if skill.exists() {
-        let ours =
-            fs::read_to_string(skill.join("SKILL.md")).is_ok_and(|t| t.contains("Product Factory"));
-        if !ours {
-            // Never destroy someone else's skill that happens to share the name.
-            let keep = root.join(".claude/skills/factory.pre-factory");
-            fs::rename(&skill, &keep).map_err(|e| e.to_string())?;
-            warn(format!(
-                "kept an existing non-factory skill as {}",
-                keep.display()
-            ));
-        }
-    }
-    copy_tree(&kit.join(".claude/skills/factory"), &skill).map_err(|e| e.to_string())?;
-    let constitution = skill.join("CONSTITUTION.md");
-    let text = fs::read_to_string(&constitution).map_err(|e| e.to_string())?;
-    fs::write(&constitution, shipped_constitution(&text)).map_err(|e| e.to_string())?;
-    let agents_dir = root.join(".claude/agents");
-    fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
-    for role in roles {
-        let dst = agents_dir.join(&role.filename);
-        let foreign = fs::read_to_string(&dst).is_ok_and(|t| !t.contains("description: Factory"));
-        if foreign {
-            let keep = dst.with_extension("pre-factory.md");
-            fs::rename(&dst, &keep).map_err(|e| e.to_string())?;
-            warn(format!(
-                "kept an existing non-factory agent as {}",
-                keep.display()
-            ));
-        }
-        fs::write(&dst, &role.claude).map_err(|e| e.to_string())?;
-    }
-    let rules_dir = root.join(".claude/rules");
-    fs::create_dir_all(&rules_dir).map_err(|e| e.to_string())?;
-    fs::copy(
-        kit.join(RULE),
-        root.join(".claude")
-            .join(RULE.trim_start_matches(".claude/")),
-    )
-    .map_err(|e| e.to_string())?;
-    say(format!(
-        "copied the /factory skill (with the constitution), {} agents and the always-on factory rule",
-        roles.len()
-    ));
-    remove_legacy(
-        &root.join(".claude/hooks/factory-guard.py"),
-        "Python guard .claude/hooks/factory-guard.py",
-    );
-    let settings = root.join(".claude/settings.json");
-    say(merge_hook(&settings, HOOK_CMD)?);
-    if attribution_none {
-        say(merge_attribution(&settings)?);
-    }
-    Ok(())
-}
-
-/// Install into a module repo of a multi-repo workspace: the Claude Code kit only, so a
-/// session opened inside the module also runs under the factory. The workspace keeps the
-/// descriptor, backlog and job state. Existing module instructions are preserved.
-pub fn module(factory: &Path, target: &Path, workspace: &Path, no_attribution: bool) -> i32 {
+    target: &Path,
+    workspace: &Path,
+    no_attribution: bool,
+    hermes: bool,
+) -> i32 {
     let root = util::absolute(target);
     let ws = util::absolute(workspace);
     if util::output("git", &["rev-parse", "--show-toplevel"], Some(&root)).as_deref()
@@ -279,7 +200,13 @@ pub fn module(factory: &Path, target: &Path, workspace: &Path, no_attribution: b
         revision(factory),
         ws.display()
     );
-    if let Err(e) = install_runtimes(factory, &root, &d, no_attribution) {
+    if let Err(e) = install_runtimes(
+        factory,
+        &root,
+        &d,
+        no_attribution,
+        hermes || runtime::hermes_project(&ws),
+    ) {
         warn(e);
         return 1;
     }
@@ -288,110 +215,120 @@ pub fn module(factory: &Path, target: &Path, workspace: &Path, no_attribution: b
         return 1;
     }
     graph::install(&root);
-    println!(
-        "Done. Nothing was committed. Sessions opened in {rel} now use the workspace factory."
-    );
+    println!("Done. Repository guidance is available in {rel}.");
     0
 }
-
-const RULE: &str = ".claude/rules/product-factory.md";
 
 fn install_runtimes(
     factory: &Path,
     root: &Path,
     d: &descriptor::Descriptor,
     no_attribution: bool,
+    hermes: bool,
 ) -> Result<(), String> {
-    let roles = runtime::roles(factory, d)?;
-    let paths = [
-        ".claude/settings.json",
-        ".claude/skills/factory/SKILL.md",
-        ".claude/skills/factory/protocol.md",
-        ".claude/skills/factory/CONSTITUTION.md",
-        ".claude/skills/factory.pre-factory",
-        ".cursor/skills/factory/SKILL.md",
-        ".cursor/rules/product-factory.mdc",
-        RULE,
-    ];
-    for relative in paths
-        .into_iter()
-        .map(PathBuf::from)
-        .chain(roles.iter().flat_map(|role| {
-            let file = Path::new(".claude/agents").join(&role.filename);
-            [file.with_extension("pre-factory.md"), file]
-        }))
-    {
-        if !discovery::local_path(root, &relative) {
-            return Err(format!(
-                "Unsafe install path: {}",
-                root.join(relative).display()
-            ));
-        }
-    }
+    let claude = runtime::claude_project(root);
     install_entrypoints(factory, root)?;
-    runtime::install_shared(factory, root, &roles, d)?;
-    install_claude_kit(
-        factory,
-        root,
-        &roles,
-        d.attribution_none() || no_attribution,
-    )
+    runtime::retire_legacy_project_files(factory, root)?;
+    let settings = root.join(".claude/settings.json");
+    if (d.attribution_none() || no_attribution) && (no_attribution || claude) {
+        if !discovery::local_path(root, Path::new(".claude/settings.json")) {
+            return Err(format!("Unsafe settings path: {}", settings.display()));
+        }
+        fs::create_dir_all(settings.parent().unwrap()).map_err(|e| e.to_string())?;
+        say(merge_attribution(&settings)?);
+    }
+    runtime::prepare_hermes_context(root)?;
+    if hermes || runtime::hermes_project(root) {
+        runtime::install_hermes(factory, root)?;
+    }
+    Ok(())
 }
 
 fn install_entrypoints(factory: &Path, root: &Path) -> Result<(), String> {
-    const MARKER: &str = "<!-- product-factory-entrypoints -->";
-    const OLD_DOCS: &str = "- **Documentation:** all docs live under `docs/`, one folder per area, each\n  with a `README.md`. After adding or moving a doc, run\n  `pf docs-map --fix`, which regenerates the README links and\n  the map in `docs/README.md`.";
-    const NEW_DOCS: &str = "- **Documentation:** preserve this repository's existing documentation root\n  and authority map. Run `pf docs-map --docs <root> --fix` only when that\n  folder uses the Factory's README routing format; review inherited links.";
-    for path in ["AGENTS.md", "CLAUDE.md"] {
-        if !discovery::local_path(root, Path::new(path)) {
+    const LEGACY_MARKER: &str = "<!-- product-factory-entrypoints -->";
+    const START: &str = "<!-- product-factory:start -->";
+    const END: &str = "<!-- product-factory:end -->";
+    const LEGACY_ROUTE: &str = r###"### Product Factory in your AI session
+
+For a change request, load the coordinator before editing. Use `/factory` in
+Claude Code or `$product-factory` in Codex. In Hermes, Antigravity or Gemini CLI, load the
+`product-factory` project skill from `.agents/skills/`. In an IDE that only
+loads this file, read `.claude/skills/factory/SKILL.md` directly. For status,
+use `pf job status` or open the local board with `pf dashboard`. When a Factory
+coordinator assigns you a role for an existing job, follow that role’s
+handoff and write its assigned artifact.
+
+In a workspace module, locate the parent workspace descriptor before claiming
+a job. Follow the installed constitution and protocol referenced by the
+coordinator. Codex role definitions are in `.codex/agents/factory-*.toml`.
+For configured API workers, follow the coordinator's model routing procedure."###;
+    const LEGACY_INTRO: &str = r###"This repo is run by the [Product Factory](https://github.com/Mat-Agh/product-factory).
+Its descriptor is `.factory/factory.yaml`, and its rules are in
+`.claude/skills/factory/CONSTITUTION.md`."###;
+    const LEGACY_TOOLING: &str = r###"- **Tooling:** the `pf` CLI must be on PATH. The guard hook calls `pf guard` and
+  blocks Bash (fail closed) when `pf` is missing. Install it with
+  `cargo install --git ssh://git@github.com/Mat-Agh/product-factory.git pf`."###;
+    const LEGACY_RULES: &str = r###"- **Hard rules:** work on job branches (`vcs.branch_template`, default `factory/<job-id>`) in worktrees. Follow the repo's branch and commit conventions, and never bypass its hooks. Humans merge,
+  tag, release and deploy. Never force-push or use `--no-verify`. Never stash or
+  reset work you did not create. Never put secrets in git. Done means the gates
+  pass plus recorded acceptance evidence. Compile is not done."###;
+    for name in ["AGENTS.md", "CLAUDE.md"] {
+        if !discovery::local_path(root, Path::new(name)) {
             return Err(format!(
                 "Unsafe install path: {}",
-                root.join(path).display()
+                root.join(name).display()
             ));
         }
     }
-    let agents = root.join("AGENTS.md");
-    let current = match fs::read_to_string(&agents) {
+    let path = root.join("AGENTS.md");
+    let original = match fs::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.to_string()),
     };
-    if !current.contains(MARKER) {
-        let template = fs::read_to_string(kit(factory).join("AGENTS.factory.md"))
-            .map_err(|e| e.to_string())?;
-        let section = if current.lines().any(|l| l == "## Product Factory") {
-            template
-                .split_once(MARKER)
-                .ok_or("Missing kit entrypoints")?
-                .1
-        } else {
-            template
-                .split_once('\n')
-                .ok_or("Missing kit entrypoints")?
-                .1
-        };
-        let marker = if section.contains(MARKER) { "" } else { MARKER };
-        let sep = if current.is_empty() { "" } else { "\n\n" };
-        fs::write(agents, format!("{current}{sep}{marker}{section}")).map_err(|e| e.to_string())?;
-        say("installed Product Factory entrypoints in AGENTS.md");
-    } else if current.contains(OLD_DOCS) {
-        fs::write(agents, current.replace(OLD_DOCS, NEW_DOCS)).map_err(|e| e.to_string())?;
-        say("updated Product Factory documentation guidance in AGENTS.md");
-    }
-    append_entrypoint(root, "GEMINI.md", "@./AGENTS.md")?;
-    // A Hermes-specific context file takes precedence over AGENTS.md.
-    for file in [".hermes.md", "HERMES.md"] {
-        if root.join(file).is_file() {
-            append_entrypoint(
-                root,
-                file,
-                "Read AGENTS.md and follow its Product Factory entrypoint. Load the product-factory project skill before working on a change.",
-            )?;
+    let template =
+        fs::read_to_string(kit(factory).join("AGENTS.factory.md")).map_err(|e| e.to_string())?;
+    let (_, managed) = template
+        .split_once(START)
+        .ok_or("Missing Factory guidance marker")?;
+    let managed = if runtime::external_hermes_context(root) {
+        format!("{START}{}", managed.replace(END, "For an interactive Hermes delivery request, follow the project's existing Hermes routing. If it calls for Factory coordination, run `pf install hermes <absolute Git checkout root>` when the local coordinator is missing and read `.factory/hermes/coordinator/SKILL.md`.\n<!-- product-factory:end -->"))
+    } else {
+        format!("{START}{managed}")
+    };
+    let updated = if let Some((before, after)) = original.split_once(START) {
+        let (_, after) = after
+            .split_once(END)
+            .ok_or("Unclosed Factory guidance in AGENTS.md")?;
+        format!("{before}{}{after}", managed.trim_end())
+    } else {
+        let mut current = original.clone();
+        if current.contains(LEGACY_MARKER) {
+            let old = format!("{LEGACY_MARKER}\n\n{LEGACY_ROUTE}");
+            current = current.replace(&old, "");
+            current = current
+                .replace(LEGACY_INTRO, "")
+                .replace(LEGACY_TOOLING, "")
+                .replace(LEGACY_RULES, "");
+            if current.contains(LEGACY_MARKER) {
+                warn(
+                    "Review the customized legacy Factory entrypoint in AGENTS.md for workflow instructions.",
+                );
+            }
         }
+        let separator = if current.trim().is_empty() {
+            ""
+        } else {
+            "\n\n"
+        };
+        format!("{}{separator}{managed}", current.trim_end())
+    };
+    if original != updated {
+        fs::write(&path, updated).map_err(|e| e.to_string())?;
     }
-    if !root.join("CLAUDE.md").exists() {
-        fs::write(root.join("CLAUDE.md"), "@AGENTS.md\n").map_err(|e| e.to_string())?;
-        say("created CLAUDE.md -> @AGENTS.md");
+    append_entrypoint(root, "CLAUDE.md", "@AGENTS.md")?;
+    if root.join("GEMINI.md").exists() || root.join(".gemini").is_dir() {
+        append_entrypoint(root, "GEMINI.md", "@./AGENTS.md")?;
     }
     Ok(())
 }
@@ -413,6 +350,20 @@ fn append_entrypoint(root: &Path, name: &str, instructions: &str) -> Result<(), 
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+fn draft_base_branch(repo: &Path) -> &str {
+    ["develop", "main", "master"]
+        .into_iter()
+        .find(|name| {
+            util::output(
+                "git",
+                &["show-ref", "--verify", &format!("refs/heads/{name}")],
+                Some(repo),
+            )
+            .is_some()
+        })
+        .unwrap_or("main")
 }
 
 /// Draft topology and knowledge settings. Adoption supplies VCS and process rules.
@@ -447,6 +398,7 @@ fn draft_descriptor(factory: &Path, root: &Path, profile: Option<&str>) -> Resul
         out = out.replacen("layout: single-repo", "layout: multi-repo", 1);
     }
     out.push_str("modules:\n");
+    let base = draft_base_branch(root);
     let mut areas = std::collections::BTreeSet::new();
     for repo in roots.iter().filter(|repo| !workspace || *repo != root) {
         let path = util::rel(root, repo);
@@ -480,9 +432,17 @@ fn draft_descriptor(factory: &Path, root: &Path, profile: Option<&str>) -> Resul
         out.push_str(&format!(
             "  - area: \"{area}\"\n    path: \"{path}\"\n    owner_role: engineer\n    agents_md: AGENTS.md\n    stack: {stack}\n    docs_root: {docs}\n    gates: see AGENTS.md\n    tests: yes # verify\n"
         ));
+        let module_base = draft_base_branch(repo);
+        if workspace && module_base != base {
+            out.push_str(&format!("    vcs: {{ base_branch: {module_base} }}\n"));
+        }
     }
     out.push_str("\nvcs:");
-    out.push_str(after);
+    out.push_str(&after.replacen(
+        "  base_branch: main ",
+        &format!("  base_branch: {base} "),
+        1,
+    ));
     Ok(out)
 }
 
@@ -492,6 +452,7 @@ pub fn project(
     no_attribution: bool,
     modules: bool,
     profile: Option<&str>,
+    hermes: bool,
 ) -> i32 {
     let root = util::absolute(target);
     if !root.join(".git").exists() || util::git_root(&root) != root {
@@ -554,7 +515,7 @@ pub fn project(
                     .filter(|p| p != &root && p.join(".git").exists() && util::git_root(p) == *p),
             );
         }
-        install_runtimes(factory, &root, &d, no_attribution)?;
+        install_runtimes(factory, &root, &d, no_attribution, hermes)?;
 
         fs::create_dir_all(&fdir).map_err(|e| e.to_string())?;
         if draft {
@@ -631,29 +592,17 @@ pub fn project(
         prepare_knowledge(factory, &root);
     }
     for child in children {
-        if module(factory, &child, &root, no_attribution) != 0 {
+        if module(factory, &child, &root, no_attribution, hermes) != 0 {
             return 1;
         }
         prepare_knowledge(factory, &child);
     }
-    prepare_hermes(&root);
-    println!(
-        "Done. Open {} in your AI host and load the Factory coordinator for init.",
-        root.display()
-    );
-    println!(
-        "Claude Code: /factory init. Codex: $product-factory init. Other hosts: product-factory skill."
-    );
-    println!(
-        "Hermes: existing routed projects are trusted automatically; otherwise run hermes skills trust in the checkout."
-    );
-    println!("Monitor: pf job status or pf dashboard.");
-    println!(
-        "Docs map: generated during install; run pf docs-map to inspect remaining inherited links."
-    );
-    if !util::has_cmd("pf") {
-        warn("Put pf on PATH before starting an agent session so the guard hook can run.");
+
+    println!("Done. Open {} in your AI host.", root.display());
+    if runtime::hermes_project(&root) {
+        println!("Hermes loads the project coordinator through its project context.");
     }
+    println!("Documentation: pf knowledge plan, pf docs-map. Local board: pf dashboard.");
     0
 }
 
@@ -667,7 +616,7 @@ fn ensure_factory_gitignore(root: &Path) -> Result<(), String> {
     let gi = root.join(".gitignore");
     let mut ignore = fs::read_to_string(&gi).unwrap_or_default();
     let mut added = Vec::new();
-    for pattern in [".factory/jobs/", ".factory/memory/"] {
+    for pattern in [".factory/jobs/", ".factory/memory/", ".factory/hermes/"] {
         if !ignore.lines().any(|l| l.trim() == pattern) {
             if !ignore.is_empty() && !ignore.ends_with('\n') {
                 ignore.push('\n');
@@ -762,100 +711,18 @@ fn prepare_docs_map(root: &Path, docs: &str) {
     }
 }
 
-fn prepare_hermes(root: &Path) {
-    if !root.join(".factory/model-routes.json").is_file() || !util::has_cmd("hermes") {
-        return;
-    }
-    match Command::new("hermes")
-        .args(["skills", "trust"])
-        .arg(root)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-    {
-        Ok(status) if status.success() => say(format!(
-            "Hermes project skills trusted at {}",
-            root.display()
-        )),
-        Ok(status) => warn(format!(
-            "Hermes skills trust exited with {status}; run hermes skills trust {}",
-            root.display()
-        )),
-        Err(e) => warn(format!("Hermes skills trust failed: {e}")),
-    }
-}
-
-#[cfg(unix)]
-fn link(src: &Path, dst: &Path) {
-    match dst.symlink_metadata() {
-        Ok(m) if !m.file_type().is_symlink() => {
-            warn(format!(
-                "{} exists and is not a link; left alone",
-                dst.display()
-            ));
-            return;
-        }
-        Ok(_) => {
-            let _ = fs::remove_file(dst);
-        }
-        Err(_) => {}
-    }
-    if let Err(e) = std::os::unix::fs::symlink(src, dst) {
-        warn(format!("cannot link {}: {e}", dst.display()));
-    }
-}
-
-#[cfg(not(unix))]
-fn link(_src: &Path, dst: &Path) {
-    warn(format!(
-        "symlinks need a Unix-like system (use WSL); skipped {}",
-        dst.display()
-    ));
-}
-
 pub fn user(factory: &Path, with_guard: bool) -> i32 {
     let home = util::claude_home();
-    let kit = kit(factory);
     println!(
-        "Linking Product Factory @ {} into {}",
+        "Installing Product Factory documentation @ {} into {}",
         revision(factory),
         home.display()
     );
-    for d in ["skills", "agents"] {
-        let _ = fs::create_dir_all(home.join(d));
+    if let Err(e) = fs::create_dir_all(&home) {
+        warn(e.to_string());
+        return 1;
     }
-    link(
-        &kit.join(".claude/skills/factory"),
-        &home.join("skills/factory"),
-    );
-    for a in agent_files(factory) {
-        link(&a, &home.join("agents").join(a.file_name().unwrap()));
-    }
-    let legacy = home.join("hooks/factory-guard.py");
-    if legacy
-        .symlink_metadata()
-        .is_ok_and(|m| m.file_type().is_symlink())
-    {
-        remove_legacy(&legacy, "user link hooks/factory-guard.py");
-    }
-    say(format!(
-        "linked /factory skill and agents (they follow 'git pull' in {})",
-        factory.display()
-    ));
-
-    let cursor = util::cursor_home();
-    if cursor.is_dir() {
-        let _ = fs::create_dir_all(cursor.join("skills"));
-        link(
-            &kit.join(".claude/skills/factory"),
-            &cursor.join("skills/factory"),
-        );
-        say(format!(
-            "linked /factory skill into {}",
-            cursor.join("skills/factory").display()
-        ));
-    }
+    runtime::retire_legacy_user_links(factory, &home, &util::cursor_home());
 
     let claude_md = home.join("CLAUDE.md");
     let line = format!("@{}", factory.join("docs/operator/USER.md").display());
@@ -899,14 +766,13 @@ pub fn user(factory: &Path, with_guard: bool) -> i32 {
         ));
     }
     let settings = home.join("settings.json");
-    let legacy_wired = fs::read_to_string(&settings).is_ok_and(|s| s.contains(LEGACY_HOOK_MARK));
-    if with_guard || legacy_wired {
+    if with_guard {
         match merge_hook(&settings, HOOK_CMD) {
             Ok(m) => say(m),
             Err(e) => warn(e),
         }
     } else {
-        say("user-wide guard hook not enabled (pass --with-guard to apply it in every project)");
+        say("user-wide hooks kept as configured");
     }
     if !util::has_cmd("pf") {
         warn(format!(

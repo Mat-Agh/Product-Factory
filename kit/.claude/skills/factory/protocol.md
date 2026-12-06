@@ -1,8 +1,7 @@
 # Factory agent protocol
 
 Every factory agent reads this file first. It is installed at
-`.claude/skills/factory/protocol.md` in the product repo, or at
-`~/.claude/skills/factory/protocol.md`.
+the absolute `protocol.md` path provided in the Hermes job handoff.
 
 ## Code navigation & symbol inventory
 
@@ -86,13 +85,13 @@ Your prompt gives the **job folder**, the **worktree**, the **branch** and the
 **descriptor**, and the owning module's **module worktree** path when its
 scope is a subdirectory.
 
-- The worktree is a checkout of the job branch, outside the main checkout you
-  start in. The shell returns to the main checkout after every command, so begin
-  every Bash command with `cd <worktree> && `. Give Read, Edit, Write, Grep and
-  Glob absolute paths.
-- The job folder is in the main checkout. Write your artifact there. Write
-  nothing else in the main checkout, because it belongs to the user and to other
-  jobs.
+- The recorded job checkout is on the job branch. It can be a separate
+  worktree or the owning checkout when `vcs.checkout: in-place`. Use the
+  recorded working directory and absolute paths in tools.
+- Write the assigned artifact in the job folder. In a separate worktree,
+  the original checkout is only for the job ledger. For an in-place job,
+  make only the approved edits in the owning checkout and verify its branch
+  before writing. Use the build tool's designated output directories.
 - Product-repo files you are allowed to change, such as code, a PRD or an ADR,
   are changed **in the module worktree** and committed on the job branch.
   Stay inside the selected module's scope in a shared Git history.

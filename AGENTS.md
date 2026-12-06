@@ -1,8 +1,8 @@
 # Agent instructions — Product Factory repo
 
 This repo is the factory itself, not a product. It holds rules
-(`CONSTITUTION.md`), the installable kit (`kit/`), the operator profile
-(`operator/`), adapters, scripts and docs. Read `README.md` first, then route
+(`docs/governance/CONSTITUTION.md`), the installable kit (`kit/`), the operator profile
+(`docs/operator/`), adapters, scripts and docs. Read `README.md` first, then route
 through [`docs/development/16-documentation-link-map.md`](docs/development/16-documentation-link-map.md).
 Current state: [`CURRENT_STATE.md`](docs/status/CURRENT_STATE.md). How to change things:
 [`CONTRIBUTING.md`](docs/development/CONTRIBUTING.md).
@@ -20,10 +20,7 @@ Current state: [`CURRENT_STATE.md`](docs/status/CURRENT_STATE.md). How to change
   which regenerates every README's links and the map in `docs/README.md`.
   Diagrams are inline ` ```mermaid ` blocks using the documentation style guide
   (`docs/knowledge/principles/documentation.md`, Diagrams), never images.
-- General engineering knowledge (any stack, any project) lives in `docs/knowledge/`,
-  by language and stack. It is the single source: projects import it through
-  `kit/knowledge/stacks/<stack>/pack.map`. Keep it generic (no product, company,
-  host or person names). A new page must be mapped by at least one pack.
+- General engineering knowledge lives in [Mat-Agh/knowledge](https://github.com/Mat-Agh/knowledge). Projects reference it through `pf knowledge`. Keep Factory templates generic.
 - Keep the kit project-agnostic. Anything about a specific product belongs in
   that product's `AGENTS.md` or `.factory/factory.yaml`, never here.
 - Every factory-level change updates, **in the same commit**, the docs listed for

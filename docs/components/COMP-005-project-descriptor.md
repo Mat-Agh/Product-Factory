@@ -33,11 +33,13 @@ Duplicating either one in the other is a defect.
 | `modules[].agents_md` | path | `AGENTS.md` | every agent | The module's live instructions |
 | `modules[].gates` | `see AGENTS.md` or list | see AGENTS.md | engineer, reviewer-code, tester | Quality gates |
 | `modules[].tests` | `yes \| no` | yes | product-manager, engineer, tester | `no` means the module forbids unit tests, so acceptance is manual and documented |
-| `modules[].vcs` | map | — | coordinator | Per-module host, remote, base branch and PR setting. Branch shapes follow the workspace guard policy |
+| `modules[].vcs` | map | — | coordinator | Per-module host, remote, base branch, checkout placement and PR setting. Branch shapes follow the workspace guard policy |
 | `vcs.host` | `github \| gitlab` | github | coordinator | Which CLI opens the PR or MR |
 | `vcs.remote` | string | origin | coordinator | Push target |
 | `vcs.base_branch` | string | main | coordinator, tech-lead | PR target. Never committed to |
-| `vcs.branch_template` | string | `factory/{job-id}` | coordinator, guard, rules | Job branch name. `{kind}/{job-id}` follows GitFlow-style conventions. The guard allows pushes and deletes only to this shape |
+| `vcs.branch_template` | string | `{kind}/{job-id}` in new drafts | coordinator, guard, rules | Job branch name. `{kind}/{job-id}` follows GitFlow-style conventions. The guard allows pushes and deletes only to this shape |
+| `hermes.context` | string | unset | installer | Set `external` to keep existing Hermes context routing and omit a generated root context file |
+| `vcs.checkout` | string | `worktree` | `pf job prepare` | `in-place` uses the clean owning checkout and reserves it for one job. Worktree jobs use separate directories |
 | `vcs.branch_kinds` | inline map | feature→feature, bug→fix, design→feature, docs→docs, chore→chore, spike→docs, idea→docs, release→chore | coordinator, guard | `{kind}` per job type |
 | `vcs.commit_convention` | `none \| conventional` | none | engineer, coordinator | Commit subject style the repo's hooks require |
 | `vcs.open_pr` | bool | true | coordinator | `false` means stop at a local branch |
@@ -60,8 +62,6 @@ Duplicating either one in the other is a defect.
 | `release.store_listing` | path | none | release-manager | Store metadata |
 | `limits.max_resumes` | int | 2 | coordinator | Engineer resumes after round 1 |
 | `limits.max_parallel_jobs` | int | 3 | coordinator | Concurrency cap |
-| `models.deep`, `models.build` | model ID or alias | sonnet, haiku | `pf install` | Permitted models (Opus and Fable are strictly banned) |
-| `models.codex_deep`, `models.codex_build` | model ID | session model | `pf install` | Optional Codex model routes. Effort comes from the canonical role |
 
 ## Verification
 

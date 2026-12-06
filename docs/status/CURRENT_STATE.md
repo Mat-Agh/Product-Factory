@@ -21,9 +21,9 @@ synchronize latest-release links automatically via `pf knowledge sync`:
   `model/`, `requirements/`, `features/`, `catalog/`, `scenarios/`, `architecture/`, `data/`),
   top-level domains (`business/`, `product/`, `design/`, `development/`, `templates/`, `tools/`),
   standard domain skeletons, and the full library of 24 document templates and reference examples.
-- **First-Class Cursor Support:** Operational bringing up of Cursor with full MCP parity
-  from Claude (`GitLab`, `github`, `playwright`, `serena`, `figma`, `gitkraken`, `MCP_DOCKER`),
-  skills, project/role memories, and comprehensive workflow/task management rules.
+- **Host integration in the working branch:** Hermes uses Factory orchestration.
+  Claude Code, Codex, Antigravity, Cursor and Gemini CLI use shared project
+  documentation with their native workflows.
 - **Modular Agent Roster & Adaptive Fallbacks:** profiles are configured via
   `profiles.enabled` in `.factory/factory.yaml` and `--profile` during installation.
   Mandatory roles (`coordinator`, `engineer`) are immutable. Optional roles

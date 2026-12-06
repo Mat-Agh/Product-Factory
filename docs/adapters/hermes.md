@@ -3,12 +3,18 @@
 **Status:** Active
 **Last updated:** 2026-11-10
 
-Open the installed checkout in Hermes and run `hermes skills trust` for the
-project. Start a new session and load the `product-factory` skill. The project
-context points Hermes to the same coordinator, constitution and roles as the
-other runtimes. The session accepts work, claims jobs and monitors their
+Open the installed checkout in Hermes. Its project context points to the Factory
+coordinator in `.factory/hermes/coordinator/`. On first use, the context can
+activate it with `pf install hermes <repo>`. Use `pf install project <repo> --hermes`
+to prepare it before opening the checkout. The session accepts work, claims jobs and monitors their
 artifacts through `pf job status` or `pf dashboard`.
-[Hermes project skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
+[Hermes project context](https://hermes-agent.nousresearch.com/docs/user-guide/features/context-files)
+
+A workspace with external Hermes routing can set `hermes.context: external`
+as a nested descriptor setting. The installer also preserves existing
+instructions that prohibit adding a root `HERMES.md`. In either case Hermes
+keeps reading the workspace's normal instructions and uses the local coordinator
+when its existing routing assigns a Factory delivery request.
 
 For production installation, direct model routes and file-backed memory,
 follow [guide 08](../guide/08-hermes-agent-integration.md). The Factory installer

@@ -58,12 +58,13 @@ platform or want to link your personal Claude Code configuration.
 git clone git@github.com:Mat-Agh/product-factory.git "$HOME/Work/ProductFactory"
 cd "$HOME/Work/ProductFactory"
 cargo install --path cli         # builds pf, the factory's Rust CLI (needs a Rust toolchain)
-pf install user                  # /factory + agents in every project, your operator profile imported
+pf install user                  # optional Claude Code operator documentation
 pf install project ~/Work/MyApp --install-graphify
 pf doctor ~/Work/MyApp           # verify
 ```
 
-Then, in Claude Code inside the product repo. In Codex, invoke the same commands with `$product-factory` instead of `/factory`.
+Open the checkout in Hermes to run Factory delivery. Ask for the outcome in plain
+language or use the following command forms in the conversation.
 
 ```
 /factory init                       draft .factory/factory.yaml from the repo
@@ -88,11 +89,9 @@ It shows the Markdown backlog, jobs by stage and module, review verdicts,
 artifacts and links to PRs. Submit requests through the skill, a GitHub or
 GitLab issue, or the backlog.
 
-A single install prepares the project for Claude Code, Codex, Antigravity,
-Hermes and Gemini CLI. Claude Code, Codex and Antigravity have generated
-native roles. Hermes can coordinate from the same project skill. All hosts
-with terminal access can use the Factory worker routes for Claude, DeepSeek,
-Gemini or an OpenAI-compatible direct endpoint. Run
+Claude Code, Codex, Antigravity, Cursor and Gemini CLI use their native workflows
+with the repository instructions and documentation. Hermes loads the Factory
+coordinator and roles through its own project context. Run
 `pf providers setup` to choose models and `pf providers check` for local
 requirements. [Runtime setup](docs/guide/01-getting-started.md#model-routing)
 
@@ -111,7 +110,7 @@ The graph inspector shows source previews, symbols and directed uses/used-by rel
 | [docs/guide/](docs/guide/README.md) | Operator handbook, from zero to the first PR |
 | [docs/status/](docs/status/README.md) | Current state, implementation status, roadmap, evolution log |
 | [docs/development/](docs/development/README.md) | How to change the factory, including [CONTRIBUTING](docs/development/CONTRIBUTING.md) |
-| [kit/](kit/) | Payload installed into a product repo: the `/factory` skill, 10 role agents, the `pf guard` hook wiring, the descriptor template, backlog, dashboard, and the `AGENTS.md` section |
+| [kit/](kit/) | Payload installed into a product repo: shared docs guidance, the descriptor and dashboard, and the coordinator and 10 role prompts for Hermes |
 | [cli/](cli/) | `pf`, the factory's single Rust CLI: guard, docs map, diagrams, install, doctor, mirror, export, dashboard ([COMP-015](docs/components/COMP-015-pf-cli.md)) |
 
 ## Survives losing this account

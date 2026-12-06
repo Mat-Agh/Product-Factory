@@ -41,6 +41,8 @@ const ROOT_ALLOWED: &[&str] = &[
     "MAP.md",
     "REPOSITORY_STRUCTURE.md",
     "GEMINI.md",
+    "HERMES.md",
+    ".hermes.md",
 ];
 
 const PRODUCT_DOC_ROOTS: &[&str] = &[

@@ -4,7 +4,7 @@
 **Last updated:** 2026-11-10
 
 Run these commands from the main checkout or a configured module. Use
-`/factory` in Claude Code or `$product-factory` in Codex. Each session
+the Product Factory coordinator in Hermes. Each session
 coordinates one job. Independent jobs can run in separate sessions up to
 `limits.max_parallel_jobs`. The authoritative
 procedure for each command is in
@@ -26,17 +26,17 @@ how to use them.
 | `/factory retro [job]` | A job is finished and you want the factory to learn from it | `retro.md` plus an offer to PR improvements to the factory |
 | `/factory knowledge [plan\|init\|refresh]` | The repo lacks its stack's knowledge structure, or the stack knowledge is out of date | Stack knowledge imported (missing files with content, missing sections appended for review, never overwriting) and adapted through a docs job, or upstream changes proposed |
 | `/factory memory` | Claude has been remembering things about this repo | `.factory/memory-review.md` with a verdict per auto memory; approved items land in `AGENTS.md`/docs (via a PR) or `CLAUDE.local.md` |
-| `/factory clean` | PRs were merged or closed | Their worktrees and merged branches are removed |
+| `/factory clean` | PRs were merged or closed | A cleanup report identifies separate worktrees and merged branches |
 
 ## `/factory init`
 
-Run it after `pf install project`. In Codex, invoke `$product-factory init`.
+Run it in Hermes after `pf install project`.
 
 - **What happens:** the coordinator reads the repo (languages, package
   managers, CI, docs, `AGENTS.md`) and writes `.factory/factory.yaml`,
   marking guesses with `# verify`. It makes sure `.factory/backlog.md`
-  exists and that `.factory/jobs/` is gitignored. It checks that the guard hook
-  is wired and that the base branch is protected.
+  exists and that `.factory/jobs/` is gitignored. It checks the base branch
+  protection and repository CI requirements.
 - **What you do:** fix every `# verify`, add the `AGENTS.md` items it lists,
   then commit.
 - **If a finalized descriptor exists**, it reports the settings. Installer drafts and untouched example templates continue through review.
@@ -47,8 +47,7 @@ Run it first on any project that already has a process. It runs `pf audit` and
 reads every instruction, rule, hook and CI file the audit lists. Each finding is
 classified as **keep**, **configure the factory** (for example match the
 repo's branch names), **align** (only where a rule breaks the constitution's
-authority or safety rules), **synchronise** (mirror the factory rule into
-other tools' rule folders) or **decide**. The result goes in
+authority or safety rules), **synchronise** (share documentation through native entrypoints) or **decide**. The result goes in
 `.factory/adoption.md`. Nothing is deleted. Approved descriptor changes apply
 directly, and approved file edits land as reviewed jobs. `/factory init` runs this
 automatically when it finds an existing setup.
@@ -159,16 +158,15 @@ Approved team knowledge goes through a docs job and becomes a reviewed PR.
 
 ## `/factory clean`
 
-For each `pr-open` job whose PR is merged or closed, it removes the worktree,
-deletes the branch only if the PR was merged, and marks the job `done` or
-`closed`. It touches only `factory/*` branches and worktrees under
-`../<repo>-factory/`.
+Ask Hermes to inspect the job branch and PR state for operator cleanup.
+A separate worktree can be removed after checking ownership and cleanliness.
+For an in-place job, the project checkout is kept.
 
-## Commands outside Claude Code
+## CLI commands
 
 | Command | Purpose |
 |---|---|
-| `pf install user \| project <path> \| all <path>` | Install the factory |
+| `pf install project <path>` or `pf install hermes <path>` | Install the factory |
 | `pf doctor [project]` | Health check |
 | `pf mirror add \| push \| bundle` | Backups |
 | `pf export` | Save Claude Code memory for review |

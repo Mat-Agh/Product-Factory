@@ -1,8 +1,10 @@
 # ADR-010 — Sessions default to the factory; auto memory is promoted into git
 
-**Status:** Accepted
+**Status:** Session routing superseded by ADR-016
 **Last updated:** 2026-10-19
 **Date:** 2026-10-19
+
+The current runtime boundary is recorded in [ADR-016](ADR-016-hermes-only-orchestration.md).
 
 ## Context
 

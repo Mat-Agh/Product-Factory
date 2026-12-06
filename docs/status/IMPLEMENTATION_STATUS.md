@@ -13,32 +13,32 @@ there is recorded evidence that it works.
 
 | Area | State |
 |---|---|
-| Rules, roles, procedure | Rust-backed dynamic state transitions verified with modular profile filtering. Dynamic degraded fallbacks, local role memory, living symbol inventory, and non-blocking QA implemented and verified |
+| Rules, roles, procedure | Factory coordinator and role prompts in Hermes. Other hosts retain their native workflows. |
 | Mechanical enforcement | Guard hook (`pf guard`, Rust) passes 80/80 (the original 73 match the Python guard on 117 inputs); follows the project branch template and blocks hook bypasses; fails closed without `pf`. Branch protection depends on each product |
-| Distribution and portability | `pf install`, `pf doctor`, `pf mirror bundle` (with restore) and `pf export` verified on scratch setups. Brownfield repo ingestion (`pf scan` / `pf bootstrap`) implemented |
+| Distribution and portability | The shared kit installs documentation entrypoints and a Hermes context. Role prompts are generated in the checkout when Hermes is enabled. |
 | Documentation | All docs under `docs/`, one connected tree. Link map at `docs/development/16-documentation-link-map.md` guides agent navigation. `pf docs-map --strict` and `pf diagrams check` pass |
-| Tooling | One Rust CLI (`pf`); no Python, bash scripts or external routers. 40 tests (33 unit + 7 job integration tests), Clippy clean |
-| **Phase 1 exit (roadmap)** | **Open.** Codex reached a verified local gate after terminal-assisted Git preparation. Claude Code delivery and hosted PR acceptance remain open |
+| Tooling | One Rust CLI (`pf`) for installation, documentation, job state, graph navigation and health checks. |
+| **Delivery pilot** | Live Hermes delivery and hosted PR acceptance remain open. |
 
 ## Components
 
 | Component | Implemented | Verified | Evidence | Remaining |
 |---|---|---|---|---|
-| [COMP-001](../components/COMP-001-coordinator-skill.md) Coordinator skill | yes | mechanical paths | Dynamic lane derivation respecting `profiles.enabled`, degraded fallbacks, token-efficient lanes, and non-blocking QA | Run native Claude Code and Codex roles against v2 criteria |
+| [COMP-001](../components/COMP-001-coordinator-skill.md) Coordinator | yes | local integration | Hermes kit activation and role routing | Observe live Hermes delivery |
 | [COMP-002](../components/COMP-002-agent-protocol.md) Agent protocol | yes | partially | Local role memory (`.factory/memory/<role>.md`), link-map navigation, living symbol inventory upkeep | Observe agents in a live lane |
 | [COMP-003](../components/COMP-003-role-agents.md) Role agents | yes | partially | Banned Opus and Fable; Sonnet, Haiku, and DeepSeek used; tester refactored to test scenario & script authoring | Observe each role in the pilot |
 | [COMP-004](../components/COMP-004-guard-hook.md) Guard hook | yes (Rust) | unit + differential | `cargo test`: 73 policy cases; identical decisions and messages to the Python guard on 117 inputs; tested with and without `pf` on PATH | Observe it blocking inside a live Claude Code session |
 | [COMP-005](../components/COMP-005-project-descriptor.md) Descriptor | yes (schema v2) | unit | Parsed by `cli/src/descriptor.rs` with `profiles.enabled` evaluation | `/factory init` on a real repo |
 | [COMP-006](../components/COMP-006-backlog-and-dashboard.md) Backlog and dashboard | yes | yes (local) | Standard 6 Kanban columns, Markdown status sections (`## Ready`, `## In Progress`, `## Done`), loopback dashboard with HEAD, OPTIONS, and CORS support | Observe live model-driven jobs |
-| [COMP-007](../components/COMP-007-installer.md) Installer | yes (Rust) | yes | `--profile` flag support, `.factory/memory/` gitignored, direct model configuration without external proxies, Cursor `/factory` skill and `.cursor/rules/product-factory.mdc` install + user skill link | Review Client and Front-End chapter conflicts |
-| [COMP-008](../components/COMP-008-doctor.md) Doctor | yes (Rust) | yes | Machine, Factory and project checks healthy with CLI 2.0.0 | Run in updated projects |
+| [COMP-007](../components/COMP-007-installer.md) Installer | yes | local integration | Native instructions, Hermes activation and legacy migration | Review customized legacy instructions in installed projects |
+| [COMP-008](../components/COMP-008-doctor.md) Doctor | yes | local | Checks shared entrypoints and the activated Hermes kit | Run on upgraded product workspaces |
 | [COMP-009](../components/COMP-009-backup-tools.md) Mirror and export | yes (Rust) | yes (local) | Bundle written, verified and cloned back; export against a scratch config | Add the first second-host mirror |
 | [COMP-010](../components/COMP-010-operator-profile.md) Operator profile | yes | n/a | Distilled from Hermes `USER.md`/`SOUL.md` | Keep current |
-| [COMP-011](../components/COMP-011-adapters.md) Adapters | Codex, Antigravity, Cursor kits and manual adapters | partially | Direct provider execution (Anthropic, DeepSeek, local endpoints) without Honcho, Multica, or 9Router; Cursor `/factory` skill + rule + agents generated | Add DeepSeek credit and repeat live probes |
+| [COMP-011](../components/COMP-011-adapters.md) Adapters | yes | local integration | Hermes role payload and native IDE documentation | Observe live host sessions |
 | [COMP-012](../components/COMP-012-docs-gate.md) Docs map | yes | yes | `pf docs-map --fix --strict` on this repo: every folder has a README, every doc reachable from `docs/README.md` | Run on a real product |
 | [COMP-014](../components/COMP-014-diagrams.md) Diagrams | yes | yes | Inline Mermaid blocks lint clean and parse with Mermaid CLI 11 | Confirm live rendering |
 | [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 2.0.0 with dynamic stage engine, brownfield scanner (`pf scan`), role memory CLI, and router-free provider execution; 42 Rust tests pass | Live end-to-end job |
-| [COMP-016](../components/COMP-016-session-integration.md) Session integration and memory | yes | partially | Local file role memory (`.factory/memory/<role>.md`) and auto-memory inspection | Observe a live Claude session routing through `/factory` |
+| [COMP-016](../components/COMP-016-session-integration.md) Session integration | yes | local integration | Native documentation lookup and Hermes context | Observe live host sessions |
 | [COMP-017](../components/COMP-017-adoption.md) Adoption | yes | partially | Brownfield repo ingestion (`pf scan` / `pf bootstrap`) and read-only audit | Run live delivery |
 | [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | yes (unit + sync tests) | External `Mat-Agh/knowledge` mapping for all 10 named stacks, `pf knowledge sync` relocation/pruning/link-rewriting, and `docs/reference/` living inventory | Run live migration across existing project workspaces |
 | [COMP-013](../components/COMP-013-constitution.md) Constitution | v2.0 | n/a | Active — v2.0 modular roles, token-efficient lanes, local file memory, non-blocking QA | Revisit after pilot retro |

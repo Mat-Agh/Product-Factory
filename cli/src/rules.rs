@@ -36,16 +36,11 @@ pub fn render(d: &Descriptor, m: &Map) -> String {
         "---\npaths:\n  - \"{path}/**\"\n---\n\n# Module `{area}` ({path}/)\n\n{MARK}\n\n\
 When you work on files under `{path}/`:\n\n\
 - `{path}/{agents}` and `{path}/CLAUDE.md` are authoritative for this module. Read them\n  before editing, and follow them over anything general.\n\
-- Owner role: `{owner}`. Gates: {gates}.\n\
+- Gates: {gates}.\n\
 - Unit tests: {tests}.\n\
-- Factory jobs in the owning Git checkout branch `{branch}` from `{base}`\n  in a worktree outside the workspace, and open an {request} on {host} to `{base}`.\n  Commits follow `{commits}` conventions, and this repo's hooks and CI checks always run.\n\
-- Do not edit a sibling module from here. Cross-module work is split into one\n  factory job per module.\n",
-        branch = d
-            .get("vcs.branch_template")
-            .unwrap_or("factory/{job-id}")
-            .replace("{job-id}", "<job-id>"),
-        commits = d.get("vcs.commit_convention").unwrap_or("the repo's"),
-        owner = val(m, "owner_role", "engineer"),
+- Open an {request} on {host} to `{base}` following the module’s repository and branch conventions.\n  Commits follow `{commits}` conventions, and this repo's hooks and CI checks always run.\n\
+- Coordinate cross-module changes according to the workspace's repository boundaries.\n",
+        commits = d.module_vcs(m, "commit_convention").unwrap_or("the repo's"),
         gates = val(m, "gates", "see the module's AGENTS.md"),
     )
 }
@@ -167,6 +162,6 @@ mod tests {
         let r = render(&d, &d.modules[0]);
         assert!(r.starts_with("---\npaths:\n  - \"services/api/**\"\n---\n"));
         assert!(r.contains("no-unit-test policy"));
-        assert!(r.contains("open an MR on gitlab to `develop`"));
+        assert!(r.contains("Open an MR on gitlab to `develop`"));
     }
 }

@@ -1,10 +1,20 @@
 # Evolution log
 
 **Status:** Active — append-only
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-06
 
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
+
+## 2026-12-06 — Native IDE workflows and Hermes delivery
+
+- Shared project documentation stays in each host's native instruction
+  files. Hermes activates the coordinator and roles in the owning checkout.
+- New descriptor drafts use purpose-based branch names. Existing repositories
+  keep their configuration. `vcs.checkout: in-place` supports a single clean
+  checkout, with a reservation while the job is active or paused.
+- Installer and job tests cover activation, migration, nested repositories,
+  single-checkout conflicts and existing job evidence requirements.
 
 ## 2026-12-02 — Product Factory v3.0.3: Preserve URI scheme targets (`file://`) during `pf knowledge sync`
 

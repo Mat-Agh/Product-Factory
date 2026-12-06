@@ -3,49 +3,14 @@
 **Status:** Active
 **Last updated:** 2026-11-10
 
-0. **If the project already has a process** (agent rules, hooks, CI, other
-   automation), audit it first: `pf audit <path>`, then `/factory adopt` after
-   install. See [COMP-017](../components/COMP-017-adoption.md).
-1. **Install the kit** into the product repo. A standalone `pf` binary
-   carries the kit, and a Factory checkout lets you test kit changes before
-   building a release:
-   ```bash
-   pf install project ~/Work/MyApp
-   ```
-   This copies `.claude/skills/factory`, `.claude/agents/*`, the guard hook,
-   `.factory/{factory.yaml,backlog.md,dashboard.html}`, adds `.factory/jobs/` to
-   `.gitignore`, appends the Product Factory section to `AGENTS.md`, wires the
-   hook into `.claude/settings.json` by merging rather than overwriting, and
-   commits nothing.
-
-2. **Review the draft** with `/factory init` in Claude Code or
-   `$product-factory init` in Codex. Verify the detected stack and docs root,
-   then fill in conventions, gates and VCS settings from the project. Preview
-   the handbook import with `pf knowledge plan`.
-
-3. **Fill `AGENTS.md`** with the real commands. The agents carry nothing
-   project-specific. Everything they know about the repo comes from `AGENTS.md`
-   and the descriptor. This step decides how well the factory works on the
-   project.
-
-4. **Protect the base branch** on the remote: require a PR and at least one
-   approval, and block force-push. The factory cannot merge, and branch
-   protection is what makes that true for the remote.
-
-5. **Check and commit:**
-   ```bash
-   pf doctor ~/Work/MyApp
-   ```
-   Then commit `.claude/`, `.codex/agents/`, the factory skill under `.agents/`, `.factory/` (without `jobs/`), `AGENTS.md` and
-   `CLAUDE.md` in the product repo yourself. A filled example of the `AGENTS.md`
-   the factory needs is in [examples/AGENTS.example.md](examples/AGENTS.example.md).
-
-6. **Start work.** Send a bounded request with an outcome and acceptance
-   criteria, or use `issue` for an existing GitHub/GitLab issue. Use `next`
-   for items queued in `.factory/backlog.md`. Open `pf dashboard` for the
-   Kanban-style view of backlog, module progress, reviews and artifacts.
-   A separate task board is optional. For Codex, confirm project trust and
-   the worktree permissions described in [the runtime adapter](../adapters/other-agents.md).
+1. Audit an existing repo with `pf audit <path>`. Review its native
+   instructions, Git hooks, test gates and documentation authority.
+2. Run `pf install project <path>`. Use `--hermes` to prepare Factory
+   orchestration immediately, or let Hermes activate its local kit on first use.
+3. Review the draft and preserve the owning repository's base branch,
+   naming, docs root and commit policy. Add setup and test commands to `AGENTS.md`.
+4. Run `pf doctor <path>` and commit the shared setup on the repository's
+   usual review branch. Open the project in its native host.
 
 ## Multi-repo products
 
@@ -64,8 +29,9 @@ that child repo.
 
 ## Several stacks in one Git history
 
-Review the installer draft's module paths. Each job gets a separate worktree
-and branch even when the modules share a Git repository. The job diff is checked
+Review the installer draft's module paths. Each Hermes job gets a branch in the owning Git repository. The default uses
+a separate worktree. Set `vcs.checkout: in-place` when the repository works
+in one clean checkout. The job diff is checked
 against its module path. Keep shared contracts, root lockfiles and other
 cross-module changes in a root job and sequence their dependents. Worktrees
 isolate changes on disk. They can still conflict when branches are integrated.
@@ -84,7 +50,7 @@ pf doctor ~/Work/MyApp
 For a binary install, replace `pf` with the verified release binary before
 running the project installer. The installer preserves `factory.yaml` and
 `backlog.md`. Review and commit the kit changes, then reopen your AI session.
-New jobs are enrolled in knowledge capture after the kit update. If an
+New Hermes jobs are enrolled in knowledge capture after the kit update. If an
 earlier installer also reports `pf 1.0.0`, verify its SHA-256 checksum against
 the current release and check that `pf job knowledge --help` is available.
 Previously claimed jobs retain their original evidence requirements.
@@ -92,16 +58,12 @@ Previously claimed jobs retain their original evidence requirements.
 
 ## Runtime entry points and code graphs
 
-Run `pf install project <repo> --install-graphify` from any shell.
-It installs all runtime entry points in one pass. Independently opened module
-repos get their own project instructions and generated roles. Shared-history
-modules use the Git root's runtime kit and graph. For an existing install,
-rerun the installer to pick up the entry points and run `pf providers setup`
-to configure workspace model routes. [Setup](01-getting-started.md#model-routing)
-The install prepares missing generic stack documentation in each repository
-and leaves existing pages intact. It reports chapter numbering conflicts for
-review. If Hermes and model routes are present, it trusts the project skill.
-The installed agent guide keeps each repository's existing documentation root and authority map. Use `pf docs-map --docs <root>` only for a documentation tree that follows Factory's README routing format.
+Run `pf install project <repo> --install-graphify` to prepare the shared
+documentation and code index. [Runtime entrypoints](../adapters/README.md)
+describe what each host reads. The documentation installer preserves the
+project's existing doc root and authority map. Use `pf docs-map --docs <root>`
+for projects that adopt Factory's README routing format.
+
 Use `pf graph --root <repo> view` to open the local 3D code network and
 `pf graph --root <repo> query "<symbol>"` for bounded agent context.
 For a workspace with independent repositories, run `pf graph --root <workspace> view --modules` and open `.factory/graphify/workspace-view.html`. Switch between Brain cloud and Thought sphere in the viewer.

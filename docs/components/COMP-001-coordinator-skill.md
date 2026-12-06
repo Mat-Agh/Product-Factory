@@ -5,15 +5,14 @@
 **Source:** [`kit/.claude/skills/factory/SKILL.md`](../../kit/.claude/skills/factory/SKILL.md)
 **Decisions:** [ADR-001](../decisions/ADR-001-claude-code-primary-runtime.md), [ADR-003](../decisions/ADR-003-files-not-conversation.md), [ADR-005](../decisions/ADR-005-worktree-per-job.md)
 
-## Codex entry point
+## Hermes entrypoint
 
-The installed `$product-factory` skill reads the shared coordinator and
-dispatches generated `factory-<role>` custom agents. See
-[the runtime adapter](../adapters/other-agents.md).
+The project’s Hermes context loads the coordinator from
+`.factory/hermes/coordinator/SKILL.md`. See [the adapter](../adapters/hermes.md).
 
 ## Purpose
 
-The invoking Claude Code or Codex session coordinates one job. It triages,
+The invoking Hermes session coordinates one job. It triages,
 dispatches native roles, and hands their evidence to `pf job` for validated
 state transitions. It handles the VCS handoff after a verified gate. It never writes specs, designs, plans, code, reviews or QA.
 
