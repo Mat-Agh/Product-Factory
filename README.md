@@ -47,17 +47,16 @@ expected output. Terms are explained in the
 
 ## Start on any machine or account
 
-A standalone `pf` binary can install the project kit and import stack
-handbooks. Download the Linux x86-64 binary and checksum from the
-[v1 release](https://github.com/Mat-Agh/product-factory/releases/tag/v1).
-Put `pf` on `PATH`, then run `pf install project <repo>`.
-Build from a Factory checkout with Cargo when you need a binary for a new
-platform or want to link your personal Claude Code configuration.
+Install a published binary and verify its checksum, or build `pf` with Cargo
+from the latest signed release tag. The standalone binary embeds the project
+kit. [Releases](https://github.com/Mat-Agh/product-factory/releases/latest) ·
+[Release and upgrade guide](docs/development/05-releases-and-versioning.md).
 
 ```bash
 git clone git@github.com:Mat-Agh/product-factory.git "$HOME/Work/ProductFactory"
 cd "$HOME/Work/ProductFactory"
-cargo install --path cli         # builds pf, the factory's Rust CLI (needs a Rust toolchain)
+git checkout v3.1.0                 # after this signed tag is published
+cargo install --locked --path cli
 pf install user                  # optional Claude Code operator documentation
 pf install project ~/Work/MyApp --install-graphify
 pf doctor ~/Work/MyApp           # verify
@@ -78,7 +77,7 @@ language or use the following command forms in the conversation.
 /factory release [version]          readiness brief + launch kit (release PR)
 /factory retro [job]                propose factory/AGENTS.md improvements
 /factory memory                     promote what Claude remembered into the repo (with approval)
-/factory clean                      remove worktrees of merged/closed jobs
+/factory clean                      list branches and worktrees for operator cleanup
 ```
 
 Run `pf job knowledge <job-id>` to see what committed changes require

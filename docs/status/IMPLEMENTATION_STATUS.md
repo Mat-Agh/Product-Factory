@@ -1,8 +1,8 @@
 # Product Factory implementation status
 
 **Status:** Active audit record
-**Last updated:** 2026-12-02
-**Factory revision:** CLI 3.0.3 Product Factory v3.0.3 release (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
+**Last updated:** 2026-12-06
+**Factory revision:** CLI 3.1.0, prepared for promotion (see [EVOLUTION_LOG](EVOLUTION_LOG.md))
 
 This page is the evidence map of what exists, what has been verified, and what is
 still open. Update it in the same commit as any change to a component or its
@@ -37,11 +37,20 @@ there is recorded evidence that it works.
 | [COMP-011](../components/COMP-011-adapters.md) Adapters | yes | local integration | Hermes role payload and native IDE documentation | Observe live host sessions |
 | [COMP-012](../components/COMP-012-docs-gate.md) Docs map | yes | yes | `pf docs-map --fix --strict` on this repo: every folder has a README, every doc reachable from `docs/README.md` | Run on a real product |
 | [COMP-014](../components/COMP-014-diagrams.md) Diagrams | yes | yes | Inline Mermaid blocks lint clean and parse with Mermaid CLI 11 | Confirm live rendering |
-| [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 2.0.0 with dynamic stage engine, brownfield scanner (`pf scan`), role memory CLI, and router-free provider execution; 42 Rust tests pass | Live end-to-end job |
+| [COMP-015](../components/COMP-015-pf-cli.md) `pf` CLI | yes | yes | CLI 3.1.0 passes 40 Rust tests, including the bundled install and in-place Git workflow | Live end-to-end job |
 | [COMP-016](../components/COMP-016-session-integration.md) Session integration | yes | local integration | Native documentation lookup and Hermes context | Observe live host sessions |
 | [COMP-017](../components/COMP-017-adoption.md) Adoption | yes | partially | Brownfield repo ingestion (`pf scan` / `pf bootstrap`) and read-only audit | Run live delivery |
 | [COMP-018](../components/COMP-018-knowledge-structure.md) Knowledge structure | yes | yes (unit + sync tests) | External `Mat-Agh/knowledge` mapping for all 10 named stacks, `pf knowledge sync` relocation/pruning/link-rewriting, and `docs/reference/` living inventory | Run live migration across existing project workspaces |
 | [COMP-013](../components/COMP-013-constitution.md) Constitution | v2.0 | n/a | Active — v2.0 modular roles, token-efficient lanes, local file memory, non-blocking QA | Revisit after pilot retro |
+
+## v3.1.0 release verification (2026-12-06)
+
+- Linux x86-64 release binary built with Cargo's locked dependency set.
+  Standalone smoke testing uses an isolated home and Git repository.
+- The full Rust test suite, Clippy, formatting, guard, documentation map,
+  Mermaid validation and Doctor cover the release candidate.
+- The live Hermes model-driven pilot and the final signed publication are
+  release follow-ups. See [the release workflow](../development/05-releases-and-versioning.md).
 
 ## Knowledge capture evidence (2026-11-10)
 

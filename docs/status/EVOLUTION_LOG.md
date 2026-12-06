@@ -6,7 +6,7 @@
 Append-only. One dated entry for each factory-level change: what changed, why,
 and its evidence.
 
-## 2026-12-06 — Native IDE workflows and Hermes delivery
+## 2026-12-06 — Prepare v3.1.0 with native IDE workflows and Hermes delivery
 
 - Shared project documentation stays in each host's native instruction
   files. Hermes activates the coordinator and roles in the owning checkout.
@@ -15,6 +15,9 @@ and its evidence.
   checkout, with a reservation while the job is active or paused.
 - Installer and job tests cover activation, migration, nested repositories,
   single-checkout conflicts and existing job evidence requirements.
+- The repository now integrates work through `develop` and promotes to
+  `main` through a separate PR. The release guide records verification
+  and migration steps for earlier v3 installations.
 
 ## 2026-12-02 — Product Factory v3.0.3: Preserve URI scheme targets (`file://`) during `pf knowledge sync`
 
