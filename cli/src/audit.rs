@@ -53,6 +53,7 @@ const INSTRUCTION_FILES: &[&str] = &[
     ".cursorrules",
     ".windsurfrules",
     ".clinerules",
+    ".hermes.md",
     "HERMES.md",
     "CONTRIBUTING.md",
 ];
@@ -72,19 +73,6 @@ const AGENT_DIRS: &[&str] = &[
 const SECRET_DIRS: &[&str] = &[
     ".cursor", ".codex", ".claude", ".agents", ".vscode", ".junie", ".gemini",
 ];
-const FACTORY_AGENTS: &[&str] = &[
-    "product-manager",
-    "designer",
-    "tech-lead",
-    "engineer",
-    "reviewer-code",
-    "reviewer-security",
-    "reviewer-ux",
-    "reviewer-ui",
-    "tester",
-    "release-manager",
-];
-
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(r?)"(\^[^"]+)""#).unwrap());
 static SLASHED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[=(:,]\s*/(\^.+?)/[a-z]*\s*[;,)]?\s*$").unwrap());
@@ -106,12 +94,6 @@ fn read(p: &Path) -> String {
         .filter(|m| m.len() < 512 * 1024)
         .and_then(|_| fs::read_to_string(p).ok())
         .unwrap_or_default()
-}
-
-fn has_factory_rule(root: &Path, dir: &str) -> bool {
-    ["product-factory.md", "product-factory.mdc"]
-        .iter()
-        .any(|name| root.join(dir).join(name).is_file())
 }
 
 fn hermes_is_intake_only(instructions: &str, has_hermes_file: bool) -> bool {
@@ -269,7 +251,7 @@ pub fn audit(factory: &Path, root: &Path) -> (Vec<Finding>, Value) {
             present.join(", "),
             dirs.len()
         ),
-        "Read every one before installing. Mirror the factory rule into each rule folder that follows a sync convention.",
+        "Read the existing instructions before installing. Keep host workflows and apply any documentation changes through the repo's normal review.",
     );
     let claude_md = read(&root.join("CLAUDE.md"));
     if !claude_md.is_empty() && root.join("AGENTS.md").exists() && !claude_md.contains("@AGENTS.md")
@@ -281,52 +263,13 @@ pub fn audit(factory: &Path, root: &Path) -> (Vec<Finding>, Value) {
             "Propose adding an @AGENTS.md line to CLAUDE.md (and to its mirrors if the repo keeps them in sync).",
         );
     }
-    let mirror_dirs: Vec<&str> = [".cursor/rules", ".codex/rules", ".agents/rules"]
-        .into_iter()
-        .filter(|d| root.join(d).is_dir())
-        .collect();
     let all_instr: String = present
         .iter()
+        .filter(|f| !matches!(**f, "HERMES.md" | ".hermes.md"))
         .map(|p| read(&root.join(p)))
         .collect::<Vec<_>>()
         .join("\n");
-    let mirrors_are_covered =
-        !mirror_dirs.is_empty() && mirror_dirs.iter().all(|dir| has_factory_rule(root, dir));
-    if (mirror_dirs.len() >= 2 || all_instr.to_lowercase().contains("in sync"))
-        && !mirrors_are_covered
-    {
-        add(
-            Severity::Conflict,
-            "instructions",
-            format!(
-                "rule mirrors kept in sync by convention: {}",
-                mirror_dirs.join(", ")
-            ),
-            "Adoption must add the factory rule to every mirror, not only .claude/rules.",
-        );
-    }
 
-    // 2. Existing Claude Code config that the installer touches.
-    for a in FACTORY_AGENTS {
-        let p = root.join(format!(".claude/agents/{a}.md"));
-        if p.exists() && !read(&p).contains("description: Factory") {
-            add(
-                Severity::Conflict,
-                "claude",
-                format!(".claude/agents/{a}.md exists and is not a factory agent"),
-                "pf install keeps it as .claude/agents/<name>.pre-factory.md. Decide whether to merge its content into the product's AGENTS.md.",
-            );
-        }
-    }
-    let skill = root.join(".claude/skills/factory/SKILL.md");
-    if skill.exists() && !read(&skill).contains("Product Factory") {
-        add(
-            Severity::Conflict,
-            "claude",
-            ".claude/skills/factory exists and is not the Product Factory skill".into(),
-            "pf install keeps it as .claude/skills/factory.pre-factory.",
-        );
-    }
     for s in [".claude/settings.json", ".claude/settings.local.json"] {
         let Ok(v) = serde_json::from_str::<Value>(&read(&root.join(s))) else {
             continue;
@@ -586,13 +529,13 @@ pub fn audit(factory: &Path, root: &Path) -> (Vec<Finding>, Value) {
 
     // 7. Other automations.
     let hermes = all_instr.to_lowercase().matches("hermes").count();
-    let has_hermes_file = root.join("HERMES.md").exists();
-    if (hermes > 0 || has_hermes_file) && !hermes_is_intake_only(&all_instr, has_hermes_file) {
+    let has_hermes_file = crate::runtime::hermes_project(root);
+    if hermes > 0 && !hermes_is_intake_only(&all_instr, has_hermes_file) {
         add(
             Severity::Conflict,
             "automation",
             format!("Hermes automation is referenced ({hermes} mentions in instruction files)"),
-            "Decide its role: pause its intake, or keep it for intake only. Update the instruction files to name the factory as the delivery pipeline. Never let both take the same issue.",
+            "If intake or delivery is automated, document its owner and avoid duplicate claims.",
         );
     }
     for (dir, name) in [
@@ -607,7 +550,7 @@ pub fn audit(factory: &Path, root: &Path) -> (Vec<Finding>, Value) {
                 Severity::Info,
                 "automation",
                 format!("{name} configuration in {dir}"),
-                "Kept. Mirror the factory rule where it holds rules.",
+                "Kept with its native workflow.",
             );
         }
     }

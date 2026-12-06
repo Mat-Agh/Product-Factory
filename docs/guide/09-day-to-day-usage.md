@@ -19,7 +19,7 @@ If the kit has not been installed, or you want to update it from a released
 `pf` binary, run:
 
 ```bash
-pf install project /path/to/product --install-graphify --configure-models
+pf install project /path/to/product --install-graphify
 pf doctor /path/to/product
 pf providers --root /path/to/product check
 ```
@@ -65,11 +65,8 @@ that host:
 
 | Host | How to start a job |
 |---|---|
-| Claude Code | `/factory <request>` |
-| Cursor | `/factory <request>` (or `/factory add <task>`, `/factory next`) |
-| Codex | `$product-factory <request>` |
-| Hermes or Gemini CLI | Ask the agent to use the installed Product Factory project skill for the request; for the exact Hermes launch and prompts, see [guide 08](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) |
-| Antigravity | Use its installed Factory skill and roles |
+| Claude Code, Codex, Cursor, Antigravity and Gemini CLI | Use the host’s own work and task tools. Factory supplies project documentation. |
+| Hermes | Ask Hermes to run the request through the Product Factory coordinator. See [guide 08](08-hermes-agent-integration.md#running-factory-jobs-from-hermes). |
 
 For a first real job, give a small, testable request. For example:
 
@@ -79,8 +76,7 @@ Keep the existing headings and update any affected documentation links.
 ```
 
 State the desired outcome, constraints, and acceptance checks. Use an issue
-instead of a direct brief with `/factory issue <number-or-url>` (or the
-equivalent host skill), or queue work in `.factory/backlog.md` and use
+instead of a direct brief with `/factory issue <number-or-url>` (in Hermes), or queue work in `.factory/backlog.md` and use
 `/factory next`. An issue body is input data; the coordinator still applies
 the product instructions and Factory protocol. See [commands](02-commands.md).
 
@@ -92,8 +88,7 @@ Use the dashboard card or these commands from the product root:
 pf job status
 ```
 
-In Claude Code, `/factory status` gives the operator summary; in Codex, use
-`$product-factory status`. A job's durable stage and evidence are in
+For a Hermes job, `pf job status` gives the operator summary. A job's durable stage and evidence are in
 `.factory/jobs/<job-id>/`, while its code and committed docs are in a separate
 worktree and branch. The local job folder is ignored by Git. Open the card to
 read its request, review findings, QA and gate before making a decision.
@@ -101,7 +96,7 @@ read its request, review findings, QA and gate before making a decision.
 If the job needs a product decision, answer it in the same agent session or
 use `/factory rework <job-id> <note>` for a job awaiting human input or with
 an open PR. If a session stops, use `/factory resume <job-id>` after the blocker
-is cleared. Use the equivalent `$product-factory` invocation in Codex.
+is cleared.
 Read [how to inspect a job](03-reading-a-job.md) for verdicts and artifacts.
 
 When routed workers are configured, the coordinator dispatches an assigned
@@ -114,8 +109,7 @@ role additionally maintains local memory in `.factory/memory/<role>.md`. See [He
 At `gate READY`, open the PR and check the request, changed code, tests,
 documentation, reviewer verdicts, QA evidence and any risk. At `ESCALATE`,
 read the question and decide whether to rework or close it. **You merge** an
-accepted PR. Then run `/factory clean` (or `$product-factory clean`) to close
-the local job and remove its finished worktree. Run `/factory release` only
+accepted PR. Then ask Hermes to identify the finished job’s branch and any separate worktree for cleanup. Run `/factory release` only
 when merged work is ready for a release proposal; publishing remains a human
 step. See [PR review](03-reading-a-job.md#reviewing-the-pr) and
 [commands](02-commands.md#factory-release-version).

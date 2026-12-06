@@ -23,9 +23,7 @@ cargo install --path cli                                                     # f
 cargo install --git ssh://git@github.com/Mat-Agh/product-factory.git pf     # on any machine with repo access
 ```
 
-`pf` must be on `PATH` wherever Claude Code runs a factory project. The guard
-hook calls it, and it **fails closed** when it is missing: every Bash call is
-blocked with the install hint above.
+Keep `pf` on PATH for project setup, documentation tools and Hermes jobs.
 
 ## Subcommands
 
@@ -93,15 +91,15 @@ Equivalence with the Python and bash tools it replaced was checked on
 
 ## Known limitations
 
-- `pf install user` creates symlinks, so it needs a Unix-like system (Linux,
-  macOS, WSL).
+- `pf install user` imports the operator documentation and can retire legacy links.
 - `pf diagrams validate` needs Node.js and a Chrome or Chromium binary. `check`
   needs nothing extra.
 
 ## Cross-runtime commands
 
-`pf install project <repo> [--root-only] [--install-graphify] [--configure-models]`
-installs the runtime kits, can provision Graphify and can prompt for routing.
+`pf install project <repo> [--root-only] [--install-graphify] [--hermes]`
+installs project documentation and can prepare the Hermes kit.
+`pf install hermes <repo>` activates the local Hermes payload.
 `pf graph refresh [--modules]`, `pf graph query <question>` and `pf graph view [--modules]` operate on the
 checkout selected by `--root` or the current directory. `pf providers setup`,
 `pf providers check` and `pf providers run <job-id> <role> --allow-api` select,

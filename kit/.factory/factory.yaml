@@ -41,7 +41,8 @@ vcs:
   host: github                  # github | gitlab
   remote: origin
   base_branch: main             # PRs/MRs target this; never committed to directly
-  branch_template: "factory/{job-id}"   # or "{kind}/{job-id}" to match the repo's branch conventions (pf audit checks)
+  branch_template: "{kind}/{job-id}"   # preserve an adopted repository's configured naming
+  checkout: worktree             # worktree | in-place (one job at a time in the owning checkout)
   branch_kinds: { feature: feature, bug: fix, design: feature, docs: docs, chore: chore, spike: docs, idea: docs, release: chore }
   commit_convention: none       # none | conventional (type(scope): subject), as the repo's hooks require
   open_pr: true                 # false = stop at a local branch for the human
@@ -89,18 +90,6 @@ release:
 limits:
   max_resumes: 2                # engineer resumes after round 1; then escalate
   max_parallel_jobs: 3
-
-models:
-  deep: sonnet                  # Claude Code model for deep roles (high effort). No Opus.
-  build: sonnet                 # Claude Code model for build roles (medium effort)
-  economy: haiku                # Claude Code model for economy/triage roles (low effort)
-  cursor_coordinator: composer-2.5
-  cursor_tech_lead: grok-4.7-high
-  cursor_engineer: grok-4.7-medium
-  cursor_reviewer_code: grok-4.7-high
-  cursor_reviewer_security: grok-4.7-high
-  cursor_release: composer-2.5
-  cursor_subagent: composer-2.5
 
 # Shared engineering knowledge source (updated automatically by `pf knowledge sync`).
 knowledge:

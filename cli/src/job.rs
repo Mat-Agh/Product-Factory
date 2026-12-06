@@ -249,6 +249,7 @@ fn check_capacity(d: &Descriptor, active: u64) -> Result<(), String> {
 
 fn claim(
     d: &Descriptor,
+    cwd: &Path,
     slug: &str,
     request: Option<String>,
     source: Option<String>,
@@ -325,11 +326,18 @@ fn claim(
         "id": id, "request": request, "source": source, "stage": "triage",
         "round": 1, "resumes": 0, "reviews": {}, "pr": null, "backlog_pending": backlog,
     });
-    let protocol = Path::new(".claude/skills/factory/protocol.md");
-    if discovery::local_path(&d.root, protocol)
-        && fs::read_to_string(d.root.join(protocol))
-            .is_ok_and(|s| s.lines().any(|l| l == job_knowledge::MARKER))
-    {
+    let protocols = [
+        format!("{}/protocol.md", crate::runtime::HERMES_SKILL),
+        ".claude/skills/factory/protocol.md".into(),
+    ];
+    let checkout = util::git_root(cwd);
+    if [&d.root, &checkout].into_iter().any(|root| {
+        protocols.iter().map(Path::new).any(|protocol| {
+            discovery::local_path(root, protocol)
+                && fs::read_to_string(root.join(protocol))
+                    .is_ok_and(|s| s.lines().any(|l| l == job_knowledge::MARKER))
+        })
+    }) {
         job["knowledge_capture"] = json!(true);
     }
     if let Err(e) = save(&staging, &mut job).and_then(|_| fs::rename(&staging, &dir).map_err(fail))
@@ -385,15 +393,23 @@ fn artifact(dir: &Path, path: &str) -> Result<String, String> {
     fs::read_to_string(dir.join(path)).map_err(|e| format!("{path}: {e}"))
 }
 
-fn git_head(tree: &Path, branch: &str) -> Result<String, String> {
-    if util::output("git", &["symbolic-ref", "--short", "HEAD"], Some(tree)).as_deref()
-        != Some(branch)
-    {
-        return Err(format!(
+fn current_branch(repo: &Path) -> Option<String> {
+    util::output("git", &["symbolic-ref", "--short", "HEAD"], Some(repo))
+}
+
+fn require_job_branch(repo: &Path, branch: &str) -> Result<(), String> {
+    if current_branch(repo).as_deref() == Some(branch) {
+        Ok(())
+    } else {
+        Err(format!(
             "{} is not on the job branch {branch}",
-            tree.display()
-        ));
+            repo.display()
+        ))
     }
+}
+
+fn git_head(tree: &Path, branch: &str) -> Result<String, String> {
+    require_job_branch(tree, branch)?;
     if util::output(
         "git",
         &["status", "--porcelain", "--untracked-files=no"],
@@ -481,6 +497,118 @@ fn route_lane(
     Ok(lane)
 }
 
+fn job_worktree(
+    root: &Path,
+    repo: &Path,
+    path: &str,
+    area: &str,
+    id: &str,
+) -> Result<PathBuf, String> {
+    let workspace_name = root
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Invalid workspace name")?;
+    let worktrees = root
+        .parent()
+        .ok_or("Workspace has no parent")?
+        .join(format!("{workspace_name}-factory"));
+    let relative = if repo == root && path == "." {
+        PathBuf::from(id)
+    } else {
+        if !area
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        {
+            return Err("The module area must be a simple identifier".into());
+        }
+        Path::new(area).join(id)
+    };
+    if !discovery::local_path(
+        worktrees.parent().unwrap(),
+        Path::new(worktrees.file_name().unwrap()),
+    ) || !discovery::local_path(&worktrees, &relative)
+    {
+        return Err("Unsafe job worktree path".into());
+    }
+    Ok(worktrees.join(relative))
+}
+
+fn in_place_available(root: &Path, repo: &Path, id: &str) -> Result<(), String> {
+    let branch = current_branch(repo);
+    if let Some(other) = status(root, false)?
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|job| {
+            job["id"] != id
+                && job["stage"] != "pr-open"
+                && (job["worktree"].as_str() == repo.to_str()
+                    || job["preparing"]["worktree"].as_str() == repo.to_str())
+                && (job["stage"] != "needs-human"
+                    || job["branch"].as_str() == branch.as_deref()
+                    || !job["preparing"].is_null())
+        })
+    {
+        return Err(format!("The checkout is reserved by job {}", other["id"]));
+    }
+    Ok(())
+}
+
+fn check_in_place_resume(d: &Descriptor, job: &Value) -> Result<(), String> {
+    if job["checkout"] == "in-place" {
+        let tree = Path::new(job["worktree"].as_str().ok_or("Missing checkout")?);
+        let id = job["id"].as_str().ok_or("Missing job id")?;
+        in_place_available(&d.root, tree, id)?;
+        require_job_branch(tree, job["branch"].as_str().ok_or("Missing job branch")?)?;
+    }
+    Ok(())
+}
+
+fn prepare_in_place(
+    repo: &Path,
+    base: &str,
+    branch: &str,
+    commit: &str,
+    retry: bool,
+) -> Result<(), String> {
+    let head = current_branch(repo);
+    let clean = util::output(
+        "git",
+        &["status", "--porcelain", "--untracked-files=normal"],
+        Some(repo),
+    );
+    if clean.as_deref() != Some("") {
+        return Err(format!(
+            "The checkout must be clean to prepare an in-place job: {}",
+            repo.display()
+        ));
+    }
+    if retry
+        && head.as_deref() == Some(branch)
+        && util::output("git", &["rev-parse", "HEAD"], Some(repo)).as_deref() == Some(commit)
+    {
+        return Ok(());
+    }
+    if head.as_deref() != Some(base) {
+        return Err(format!(
+            "Start the in-place job on {base} in {}",
+            repo.display()
+        ));
+    }
+    let output = std::process::Command::new("git")
+        .args(["switch", "-c", branch, commit])
+        .current_dir(repo)
+        .output()
+        .map_err(fail)?;
+    if !output.status.success() {
+        return Err(format!(
+            "Could not create the job branch: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
 fn prepare(
     d: &Descriptor,
     dir: &Path,
@@ -544,39 +672,27 @@ fn prepare(
         .filter(|s| !s.is_empty())
         .map(String::as_str)
         .unwrap_or("module");
-    let workspace_name = d
-        .root
-        .file_name()
-        .and_then(|s| s.to_str())
-        .ok_or("Invalid workspace name")?;
-    let id = job["id"].as_str().ok_or("Missing job id")?.to_string();
-    let worktrees = d
-        .root
-        .parent()
-        .ok_or("Workspace has no parent")?
-        .join(format!("{workspace_name}-factory"));
-    let relative_tree = if repo == d.root && path == "." {
-        PathBuf::from(&id)
-    } else {
-        if !area
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-        {
-            return Err("The module area must be a simple identifier".into());
+    let id = job["id"].as_str().ok_or("Missing job id")?.to_owned();
+    let in_place = match d.module_vcs(module, "checkout") {
+        Some("in-place") => true,
+        None | Some("worktree") => false,
+        Some(other) => {
+            return Err(format!(
+                "Invalid vcs.checkout {other}; use worktree or in-place"
+            ));
         }
-        Path::new(area).join(&id)
     };
-    if !discovery::local_path(
-        worktrees.parent().unwrap(),
-        Path::new(worktrees.file_name().unwrap()),
-    ) || !discovery::local_path(&worktrees, &relative_tree)
-    {
-        return Err("Unsafe job worktree path".into());
-    }
-    let tree = worktrees.join(relative_tree);
+    let tree = if in_place {
+        in_place_available(&d.root, &repo, &id)?;
+        repo.clone()
+    } else {
+        job_worktree(&d.root, &repo, path, area, &id)?
+    };
     let base = d.module_vcs(module, "base_branch").unwrap_or("main");
     let base_ref = format!("refs/heads/{base}");
-    let template = d.get("vcs.branch_template").unwrap_or("factory/{job-id}");
+    let template = d
+        .module_vcs(module, "branch_template")
+        .unwrap_or("factory/{job-id}");
     let branch_kind = d.get(&format!("vcs.branch_kinds.{kind}")).unwrap_or(&kind);
     let branch = template
         .replace("{job-id}", &id)
@@ -610,12 +726,31 @@ fn prepare(
         return Err("Preparation already started with a different branch or worktree".into());
     }
     let ours = job["preparing"] == creating;
-    if !ours && tree.exists() {
+    if !ours && !in_place && tree.exists() {
         return Err(format!("Worktree path already exists: {}", tree.display()));
+    }
+    if !ours
+        && in_place
+        && util::output(
+            "git",
+            &["show-ref", "--verify", &format!("refs/heads/{branch}")],
+            Some(&repo),
+        )
+        .is_some()
+    {
+        return Err(format!("Branch {branch} already exists"));
     }
     job["preparing"] = creating;
     save(dir, &mut job)?;
-    if tree.exists() {
+    if in_place {
+        if let Err(e) = prepare_in_place(&repo, base, &branch, &base_commit, ours) {
+            if !ours && current_branch(&repo).as_deref() != Some(&branch) {
+                job.as_object_mut().unwrap().remove("preparing");
+                save(dir, &mut job)?;
+            }
+            return Err(e);
+        }
+    } else if tree.exists() {
         let common = |cwd: &Path| {
             util::output(
                 "git",
@@ -679,6 +814,7 @@ fn prepare(
             .collect::<Vec<_>>()
     );
     job["worktree"] = json!(tree);
+    job["checkout"] = json!(if in_place { "in-place" } else { "worktree" });
     job["kit_checkout"] = json!(repo);
     if job["knowledge_capture"] == true {
         job["knowledge_docs_root"] = json!(knowledge_root);
@@ -1047,6 +1183,7 @@ fn rework(d: &Descriptor, dir: &Path, mut job: Value, note: &str) -> Result<Valu
         return Err("Rework requires a parked job or open PR and a feedback note".into());
     }
     check_capacity(d, counts(&d.root)?.1)?;
+    check_in_place_resume(d, &job)?;
     let lane = job["lane"]
         .as_array()
         .ok_or("No prepared lane; resume triage instead")?;
@@ -1139,7 +1276,7 @@ pub fn main(root: Option<PathBuf>, action: Action) -> i32 {
                     "Review the descriptor with factory init/adopt before claiming a job".into(),
                 );
             }
-            return claim(&d, &slug, request, source, backlog);
+            return claim(&d, &cwd, &slug, request, source, backlog);
         }
         let id = match &action {
             Action::Prepare { id, .. }
@@ -1202,6 +1339,7 @@ pub fn main(root: Option<PathBuf>, action: Action) -> i32 {
                     .as_str()
                     .ok_or("No recorded stage to resume")?;
                 check_capacity(&d, counts(&d.root)?.1)?;
+                check_in_place_resume(&d, &job)?;
                 job["stage"] = json!(stage);
                 job["paused_stage"] = Value::Null;
                 job["reason"] = Value::Null;

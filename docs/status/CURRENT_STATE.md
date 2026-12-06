@@ -1,7 +1,7 @@
 # Current repository state
 
-**Status:** Active — Product Factory v3.0.3
-**Last updated:** 2026-12-02
+**Status:** v3.1.0 prepared for promotion
+**Last updated:** 2026-12-06
 
 This repository owns the Product Factory: an agentic pipeline that takes a product
 idea or request through triage, product, design, planning, build, parallel
@@ -21,9 +21,9 @@ synchronize latest-release links automatically via `pf knowledge sync`:
   `model/`, `requirements/`, `features/`, `catalog/`, `scenarios/`, `architecture/`, `data/`),
   top-level domains (`business/`, `product/`, `design/`, `development/`, `templates/`, `tools/`),
   standard domain skeletons, and the full library of 24 document templates and reference examples.
-- **First-Class Cursor Support:** Operational bringing up of Cursor with full MCP parity
-  from Claude (`GitLab`, `github`, `playwright`, `serena`, `figma`, `gitkraken`, `MCP_DOCKER`),
-  skills, project/role memories, and comprehensive workflow/task management rules.
+- **Host integration:** Hermes uses Factory orchestration.
+  Claude Code, Codex, Antigravity, Cursor and Gemini CLI use shared project
+  documentation with their native workflows.
 - **Modular Agent Roster & Adaptive Fallbacks:** profiles are configured via
   `profiles.enabled` in `.factory/factory.yaml` and `--profile` during installation.
   Mandatory roles (`coordinator`, `engineer`) are immutable. Optional roles
@@ -55,10 +55,9 @@ synchronize latest-release links automatically via `pf knowledge sync`:
   `Gate / PR`, `Human & Done`).
 - **Refined Tester Role:** `tester` authors and validates comprehensive test scenario
   matrices and automated test scripts (`tests/`), producing a non-blocking `qa.md`.
-- **The kit** installed into products: the `/factory` coordinator skill, the
-  shared agent protocol, role agents, wiring for the `pf guard` hook that blocks merges,
-  tags, releases, force-pushes and discarding work, a project descriptor
-  template, a backlog and a local dashboard.
+- **The kit** supplies shared documentation, a descriptor, backlog and local
+  dashboard. Hermes activates the coordinator, protocol and role prompts.
+  An operator can explicitly enable the optional Claude Code guard hook.
 - **The operator profile** (`docs/operator/USER.md`), which keeps preferences out of
   vendor memory.
 - **Tooling:** one Rust CLI, `pf` (`cli/`). It covers the guard hook, docs map,
@@ -69,9 +68,8 @@ synchronize latest-release links automatically via `pf knowledge sync`:
   and checked by `pf docs-map`. Link map at `docs/development/16-documentation-link-map.md`
   serves as the primary navigation index for all agents.
 
-**Verification state:** All 42 unit and integration tests in the Rust CLI pass cleanly.
-Opus/Fable bans and modular profiles are verified. Local role memory and brownfield
-scanning are verified.
+**Verification state:** See the [v3.1.0 evidence](IMPLEMENTATION_STATUS.md#v310-release-verification-2026-12-06)
+for the release gates and the remaining live Hermes pilot.
 
 The repository is hosted at `Mat-Agh/product-factory` (private) with no mirror
 yet. Product code, product docs, job runtime state, credentials and Claude Code

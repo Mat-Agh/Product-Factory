@@ -41,7 +41,7 @@ Permitted models:
 Use the released `pf` binary and configure model routes:
 
 ```bash
-pf install project /path/to/product --install-graphify --configure-models
+pf install project /path/to/product --hermes --install-graphify --configure-models
 ```
 
 Direct capability mapping in `.factory/model-routes.json`:
@@ -71,9 +71,11 @@ cd /path/to/product
 hermes chat
 ```
 
-Ensure the project has `.agents/skills/product-factory/SKILL.md` installed. To run a job:
+Hermes loads the project entrypoint from `.hermes.md` or `HERMES.md`.
+On first use it can activate the coordinator through `pf install hermes <repo>`.
+To run a job:
 
-> Use the `product-factory` skill to run this as a Factory job: [outcome].
+> Run a Factory job in this project for [outcome].
 > Keep these constraints: [constraints]. Acceptance: [observable checks].
 
 The coordinator triages the request, computes the adaptive role DAG based on enabled

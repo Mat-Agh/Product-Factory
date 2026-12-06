@@ -4,9 +4,9 @@
 **Last updated:** 2026-11-10
 
 A workspace keeps one descriptor, backlog and dashboard at its root. Each
-independent Git checkout gets the runtime kit. Jobs use the owning Git history
-and create their worktrees beside the workspace. Modules that share a Git
-history use the root kit and keep their changes inside the module's scope.
+independent Git checkout gets its own instructions. Hermes jobs use the owning
+Git history. The descriptor can choose worktrees or one clean checkout.
+Shared-history jobs keep their changes inside the module scope.
 
 ## Audit and install
 
@@ -21,7 +21,7 @@ pf install project .
 
 Review the detected module paths, stacks and documentation roots in
 `.factory/factory.yaml`. Review the existing rules, VCS conventions and quality
-gates with `/factory adopt` in Claude Code or `$product-factory adopt` in Codex.
+gates in the checkout. In Hermes, ask the coordinator to run Factory adoption.
 Use the [sample workspace descriptor](examples/workspace.factory.yaml) as a
 reference for module overrides. The example uses synthetic paths and settings.
 

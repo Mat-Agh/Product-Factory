@@ -1,13 +1,13 @@
 # Contributing to the Product Factory
 
 **Status:** Active
-**Last updated:** 2026-10-19
+**Last updated:** 2026-12-06
 
-`main` is the only long-lived branch, and it is always installable. Work on
-`feature/<slug>`, `fix/<slug>` or `docs/<slug>` branches from `main`. Branches
-the factory proposes from `/factory retro` use `factory-retro/<date>-<slug>`.
-Changes reach `main` only through a reviewed pull request that a human merges.
-Nobody pushes directly to `main`, and nobody force-pushes it.
+`develop` is the integration branch and `main` is the release branch. Create
+`feature/<slug>`, `fix/<slug>`, `docs/<slug>` or `chore/<slug>` from
+`develop`. Submit the work to `develop` by pull request. After a human merges
+the reviewed work, open a separate promotion PR from `develop` to `main`.
+Both branches receive changes through reviewed PRs and human merges.
 
 Commit messages are short, imperative, one-line summaries (for example "Add
 reviewer-a11y lens"), followed by a body when the reason is not obvious.

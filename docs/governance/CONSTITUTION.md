@@ -1,11 +1,13 @@
 # Product Factory — Constitution
 
 **Status:** Active — v2.0
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-06
 
 These are the rules every agent, adapter and human in the factory follows. Every
-other file in this repo applies them. When a file disagrees with this one, this
-one wins and the other file is a bug.
+other file in this repo applies them. Factory delivery roles and lanes run in
+Hermes. Claude Code, Codex, Antigravity and other hosts run their own planning,
+task management and review. Factory's shared guidance in those hosts covers
+repository conventions and documentation.
 
 The factory engineers **products**, not just code: an idea goes in, and a
 reviewed, tested, documented and launch-ready product increment comes out.
@@ -26,14 +28,11 @@ Humans keep the decisions that carry risk.
   development history, the stack handbook (principles, stack chapters, tools and
   commands, code samples, link map), architecture, decisions, features and
   status. Each change keeps it true (`pf knowledge`).
-- **Documentation lives under `docs/`** at the repo root, in one folder per
-  area, and each folder has a `README.md`. Only `README.md`, `AGENTS.md`,
-  `CLAUDE.md` and tool-required files (`LICENSE`, `CHANGELOG.md`, `SECURITY.md`)
-  stay at the root. READMEs link to their parent, their documents and their
-  subfolders, every document links back to its folder README, and `docs/README.md`
-  carries a map of the whole tree. Together these form one connected map with
-  no orphan documents. `pf docs-map` generates and checks these links. Never
-  maintain them by hand.
+- Use the repository's existing documentation root and navigation. For a new
+  layout, start with `docs/` and an area README for each folder. Follow the
+  project's own content boundaries and keep its entrypoints, code reference and
+  documentation map in sync. Use `pf docs-map` for layouts that adopt Factory's
+  routing format. Put code-generated output in the tool's designated build path.
 
 ## 2. Modular roles, bounded scope & adaptive fallbacks
 
@@ -111,15 +110,13 @@ Humans keep the decisions that carry risk.
 | Action | Who |
 |---|---|
 | Read repos, issues, CI, logs; plan; branch; build; review; test | Factory |
-| Push a `factory/*` branch and open a PR/MR against the base branch | Factory |
+| Push the job branch and open a PR/MR against the configured base branch | Factory |
 | Merge, tag, release, deploy, publish, bump gitlinks | **Human only** |
 | Send external messages, post publicly, spend money | **Human only**, at action time |
 | Change credentials, secrets, connector scopes, production data | **Human only** |
 | Force-push, `--no-verify`, rewrite or discard someone else's work | **Never** |
 
-The guard hook (`pf guard` (`cli/src/guard.rs`)) enforces what it can
-mechanically. Branch protection on the remote enforces the rest. The prose rule
-applies even where neither one can enforce it.
+The repository’s Git hooks and CI, remote branch protection, and any explicitly enabled `pf guard` hook enforce the policy mechanically.
 
 **Always escalate**, even when every review passes, when a change touches money,
 identity, auth, permissions, tenancy, crypto, deploy/CI/build config, a schema
@@ -133,8 +130,12 @@ spec assumption that is really a product or business decision.
 - Never stash, reset, clean or overwrite a dirty tree you did not create. Stop
   and ask the human.
 - Never store secrets in git, memory, skills, artifacts or logs.
-- Do not commit to the base branch. Work happens on `factory/<job-id>` in its own
-  worktree.
+- Protect the base branch. Use the job branch produced from the repository's
+  VCS configuration. New defaults use `feature/`, `fix/`, `docs/`, or `chore/`
+  according to the purpose of the change. Keep tooling and agent names out of
+  branch names. Follow the owning repository's checkout policy. In-place jobs
+  use one clean checkout per repository. Additional worktrees are available
+  where the repository permits them.
 
 ## 7. The factory improves from its own record
 
@@ -168,10 +169,10 @@ other automations, and docs.
      review and merge flow. The factory **configures itself to obey them**
      (descriptor `vcs.*`, module rules). It does not rewrite them.
   3. Factory defaults apply only where the product says nothing.
-- **Synchronise.** The factory's rules are mirrored into the product's other
-  agent surfaces (for example `.cursor/rules`, `.codex/rules`, `.agents/rules`),
-  following the product's own mirroring convention, so every tool works under the
-  same governance.
+- **Synchronise documentation.** Use host-native entrypoints to point to
+  the repository instructions. Keep existing IDE plans, agents, workflows,
+  permission settings and automations under their original owners. Use the
+  Hermes context file for Factory coordination when the project uses Hermes.
 - **Record.** The reconciliation is written to `.factory/adoption.md` (what was
   found, what was kept, what was configured, what was edited and why), and
   committed with the setup.

@@ -107,7 +107,3 @@ release:
 limits:
   max_resumes: 2
   max_parallel_jobs: 3
-
-models:
-  deep: opus
-  build: sonnet

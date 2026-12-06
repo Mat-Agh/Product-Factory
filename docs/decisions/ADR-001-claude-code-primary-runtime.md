@@ -1,8 +1,10 @@
 # ADR-001 — Claude Code is the primary runtime; roles stay tool-neutral
 
-**Status:** Accepted
+**Status:** Superseded by ADR-016
 **Last updated:** 2026-10-19
 **Date:** 2026-10-19
+
+The current runtime boundary is recorded in [ADR-016](ADR-016-hermes-only-orchestration.md).
 
 ## Context
 

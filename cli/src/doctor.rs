@@ -41,7 +41,7 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
     d.check(util::has_cmd("git"), "git", "git missing");
     d.check(
         util::has_cmd("pf"),
-        "pf on PATH (the guard hook calls it)",
+        "pf on PATH",
         format!(
             "pf not on PATH: put the pf binary on PATH or install from {}",
             bundle::SOURCE_URL
@@ -124,36 +124,10 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
             d.note("no upstream branch set");
         }
     }
-    let home = util::claude_home();
-    d.soft(
-        home.join("skills/factory")
-            .symlink_metadata()
-            .is_ok_and(|m| m.file_type().is_symlink()),
-        "user-level /factory linked",
-        "user-level not linked (pf install user)",
-    );
-    let cursor = util::cursor_home();
-    if cursor.is_dir() {
-        d.soft(
-            cursor
-                .join("skills/factory")
-                .symlink_metadata()
-                .is_ok_and(|m| m.file_type().is_symlink()),
-            "Cursor user-level /factory linked",
-            "Cursor user-level /factory not linked (pf install user)",
-        );
-    }
-
     if let Some(p) = project {
         let p = util::absolute(p);
         println!("Project {}", p.display());
-        for f in [
-            ".factory/factory.yaml",
-            ".factory/backlog.md",
-            ".claude/skills/factory/SKILL.md",
-            ".claude/skills/factory/CONSTITUTION.md",
-            "AGENTS.md",
-        ] {
+        for f in [".factory/factory.yaml", ".factory/backlog.md", "AGENTS.md"] {
             d.check(
                 p.join(f).exists(),
                 f,
@@ -167,20 +141,12 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
             ".factory/jobs/ not in .gitignore",
         );
         let settings = read(".claude/settings.json");
-        d.check(
-            settings.contains("pf guard"),
-            "guard hook wired (pf guard)",
-            "guard hook not in .claude/settings.json (pf install project)",
-        );
-        if settings.contains("factory-guard.py") {
-            d.bad("legacy Python guard still wired (re-run pf install project)");
-        }
         let agents_md = read("AGENTS.md");
         let claude_md = read("CLAUDE.md");
         d.soft(
             claude_md.is_empty() || claude_md.contains("@AGENTS.md"),
             "CLAUDE.md loads AGENTS.md",
-            "CLAUDE.md exists but does not import @AGENTS.md, so Claude never reads AGENTS.md (the factory rule in .claude/rules/ still loads); add an @AGENTS.md line",
+            "CLAUDE.md does not import @AGENTS.md (pf install project)",
         );
         d.check(
             agents_md
@@ -199,76 +165,12 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
                 format!("AGENTS.md: no '{s}' heading yet (the factory needs it)"),
             );
         }
-        let mut drift = false;
-        let mut compare = |src: &Path, rel: &str, expected: Option<String>| {
-            let want = expected.or_else(|| fs::read_to_string(src).ok());
-            if want != fs::read_to_string(p.join(rel)).ok() {
-                drift = true;
-                d.note(format!("drift: {rel} differs from factory kit"));
-            }
-        };
-        let routing = descriptor::find(&p).unwrap_or_default();
-        let role_error = match runtime::roles(factory, &routing) {
-            Ok(roles) => {
-                for role in roles {
-                    let rel = format!(".claude/agents/{}", role.filename.display());
-                    compare(Path::new(&rel), &rel, Some(role.claude));
-                }
-                None
-            }
-            Err(e) => Some(e),
-        };
-        for f in ["SKILL.md", "protocol.md"] {
-            compare(
-                &kit.join(".claude/skills/factory").join(f),
-                &format!(".claude/skills/factory/{f}"),
-                None,
-            );
-        }
-        let cons = kit.join(".claude/skills/factory/CONSTITUTION.md");
-        compare(
-            &cons,
-            ".claude/skills/factory/CONSTITUTION.md",
-            fs::read_to_string(&cons)
-                .ok()
-                .map(|t| install::shipped_constitution(&t)),
-        );
-        compare(
-            &kit.join(".factory/dashboard.html"),
-            ".factory/dashboard.html",
-            None,
-        );
-        compare(
-            &kit.join(".claude/rules/product-factory.md"),
-            ".claude/rules/product-factory.md",
-            None,
-        );
-        if let Some(e) = role_error {
-            d.bad(e);
-        }
-        match runtime::stale_shared(factory, &p, &routing) {
-            Ok(files) => d.check(
-                files.is_empty(),
-                "Shared skill and Codex/Antigravity/Cursor files match the kit",
-                format!(
-                    "{} runtime files missing or stale (pf install project)",
-                    files.len()
-                ),
-            ),
-            Err(e) => d.bad(e),
-        }
+        check_runtime(&mut d, factory, &p);
         d.soft(
-            !drift,
-            format!("kit matches factory @ {}", install::revision(factory)),
-            format!(
-                "re-run pf install project {} to update (review the diff first)",
-                p.display()
-            ),
-        );
-        d.check(
-            p.join(".claude/rules/product-factory.md").exists(),
-            "always-on factory rule (.claude/rules/product-factory.md)",
-            "factory rule missing: sessions will not route work through /factory (pf install project)",
+            fs::read(p.join(".factory/dashboard.html")).ok()
+                == fs::read(kit.join(".factory/dashboard.html")).ok(),
+            "Factory dashboard matches the kit",
+            "Factory dashboard missing or stale (pf install project)",
         );
         let attribution_off = |settings: &str| {
             serde_json::from_str::<serde_json::Value>(settings)
@@ -289,7 +191,7 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
             d.bad(format!("module unavailable: {}", module.display()));
         }
         if let Some(desc) = descriptor::find(&p).filter(|x| x.root == p) {
-            if desc.attribution_none() {
+            if desc.attribution_none() && runtime::claude_project(&p) {
                 d.check(
                     attribution_off(&settings),
                     "AI attribution off (vcs.attribution: none)",
@@ -307,12 +209,11 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
                     let path = util::rel(&p, mp);
                     let mset =
                         fs::read_to_string(mp.join(".claude/settings.json")).unwrap_or_default();
-                    let ok = mp.join(".claude/skills/factory/SKILL.md").exists()
-                        && mp.join(".claude/rules/product-factory.md").exists()
-                        && mset.contains("pf guard")
-                        && runtime::stale_shared(factory, mp, &desc)
-                            .is_ok_and(|files| files.is_empty())
-                        && (!desc.attribution_none() || attribution_off(&mset));
+                    let ok = mp.join("AGENTS.md").exists()
+                        && (!desc.attribution_none()
+                            || !runtime::claude_project(mp)
+                            || attribution_off(&mset));
+                    check_runtime(&mut d, factory, mp);
                     d.check(
                         ok,
                         format!("module {path} installed"),
@@ -447,4 +348,35 @@ pub fn main(factory: &Path, project: Option<&Path>) -> i32 {
         println!("{} failure(s).", d.fails)
     }
     d.fails
+}
+
+fn check_runtime(d: &mut Doc, factory: &Path, root: &Path) {
+    if runtime::hermes_project(root) {
+        match runtime::stale_hermes(factory, root) {
+            Ok(files) => d.check(
+                files.is_empty(),
+                format!(
+                    "Hermes coordinator and roles match the kit ({})",
+                    root.display()
+                ),
+                format!(
+                    "Hermes context missing or files stale at {}: {files:?} (pf install)",
+                    root.display()
+                ),
+            ),
+            Err(e) => d.bad(e),
+        }
+    }
+    let legacy = runtime::legacy_files(factory, root);
+    d.soft(
+        legacy.is_empty(),
+        format!(
+            "native IDE guidance is documentation-only ({})",
+            root.display()
+        ),
+        format!(
+            "review legacy Factory automation at {}: {legacy:?} (pf install)",
+            root.display()
+        ),
+    );
 }

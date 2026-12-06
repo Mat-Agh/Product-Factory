@@ -45,7 +45,7 @@ flowchart TB
 | Install / update / doctor | `cli/src/install.rs`, `cli/src/doctor.rs` | [COMP-007](../components/COMP-007-installer.md), [COMP-008](../components/COMP-008-doctor.md), [05-releases](05-releases-and-versioning.md) |
 | Portability / backups | `pf mirror`, `pf export` | [guide/05](../guide/05-portability-and-recovery.md), [COMP-009](../components/COMP-009-backup-tools.md), [ADR-006](../decisions/ADR-006-portable-distribution.md) |
 | Operator preferences | `docs/operator/USER.md` | [COMP-010](../components/COMP-010-operator-profile.md) |
-| Other runtimes | `docs/adapters/*.md` | [COMP-011](../components/COMP-011-adapters.md) |
+| Native IDE and Hermes setup | [Adapters](../adapters/README.md) | [ADR-016](../decisions/ADR-016-hermes-only-orchestration.md), [COMP-011](../components/COMP-011-adapters.md) |
 | Docs work | [docs/README](../README.md), `pf docs-map` | [COMP-012](../components/COMP-012-docs-gate.md) |
 | Why it is designed this way | [decisions/README](../decisions/README.md) | [architecture/SOURCES](../architecture/SOURCES.md) |
 | What works today | [CURRENT_STATE](../status/CURRENT_STATE.md) | [IMPLEMENTATION_STATUS](../status/IMPLEMENTATION_STATUS.md) |

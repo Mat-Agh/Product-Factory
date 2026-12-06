@@ -24,13 +24,13 @@ Same-stack packages inherit the nearest handbook unless they carry their own `AG
 
 | Area | Detects | Typical class |
 |---|---|---|
-| instructions | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `GEMINI.md`, Copilot/Cursor/Windsurf/Cline files, `.cursor/.codex/.agents/.junie` folders; a `CLAUDE.md` without `@AGENTS.md`; rule mirrors kept in sync | synchronise; a complete `product-factory` mirror is already reconciled |
-| claude | existing `.claude/agents/<factory name>.md` or `skills/factory` that are not the factory's (the installer keeps them as `*.pre-factory*`); existing hooks; broad pre-approved commands | keep or decide |
+| instructions | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `GEMINI.md`, Copilot/Cursor/Windsurf/Cline files, `.cursor/.codex/.agents/.junie` folders; a `CLAUDE.md` without `@AGENTS.md`; rule mirrors kept in sync | synchronise documentation through native entrypoints |
+| claude | existing hooks and broad pre-approved commands | keep or decide |
 | hooks | `.githooks`, `.husky`, `lefthook.yml`, `.pre-commit-config.yaml`; whether `core.hooksPath` activates them; bypass switches such as `*SKIP*`, `HUSKY` or `LEFTHOOK` | keep; bypass is blocked |
 | ci | GitLab/GitHub CI files; approval-triggered auto-merge | keep |
 | conventions | branch regexes in CI, hooks and build logic (Kotlin strings, Python raw strings, JS literals), tested against the factory's job branch; commit-message rules | configure the factory (a BLOCKER if the branch is rejected) |
 | attribution | instructions that forbid AI attribution, and whether Claude Code's `attribution` setting is configured | configure the factory |
-| automation | Hermes and other agent tooling | decide; documented Hermes intake-only plus Factory delivery is reconciled |
+| automation | Hermes and other agent tooling | decide; document separate intake and delivery owners if both exist |
 | secrets | credential-like values in agent config folders, tracked or not (values are never printed) | BLOCKER if tracked, otherwise WARN |
 | docs | documentation-routing markers in a foreign format; docs in `doc/` | decide |
 
@@ -39,6 +39,7 @@ Same-stack packages inherit the nearest handbook unless they carry their own `AG
 | Descriptor key | Effect |
 |---|---|
 | `vcs.branch_template` (`factory/{job-id}` or `{kind}/{job-id}`) and `vcs.branch_kinds` | Job branch names, and the **guard's** allowed push and delete targets. The guard reads the descriptor through `$CLAUDE_PROJECT_DIR` or the hook's `cwd`, and accepts only `<kind>/NNN-slug` shapes, so agents cannot push other people's branches |
+| `vcs.checkout` (`worktree` or `in-place`) | Checkout placement for Hermes jobs |
 | `vcs.commit_convention` (`none` or `conventional`) | Agents' commit subjects |
 | `vcs.attribution` (`none`) | Claude Code `attribution` setting written by `pf install` |
 | `risk.escalate_paths` | The product's risky paths (CI, installer, deploy, migrations, secrets) always escalate |

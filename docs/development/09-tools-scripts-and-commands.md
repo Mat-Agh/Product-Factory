@@ -35,8 +35,9 @@ cargo install --path cli
 cargo install --git ssh://git@github.com/Mat-Agh/product-factory.git pf
 
 # Install the factory
-pf install user
+pf install user                        # optional Claude Code operator documentation
 pf install user --with-guard           # also guard every project on this machine
+pf install hermes <checkout>           # activate only the local Hermes payload
 pf install project ~/Work/MyApp
 pf install all ~/Work/MyApp
 pf install project ~/Work/MyWorkspace --no-ai-attribution   # draft workspace descriptor

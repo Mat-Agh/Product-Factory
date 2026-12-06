@@ -13,18 +13,17 @@ lines are advice that does not fail the check.
 
 | Group | Check | Level |
 |---|---|---|
-| Machine | `git` present; `pf` on `PATH` (the hook needs it) | FAIL |
+| Machine | `git` present; `pf` on `PATH` | FAIL |
 | Machine | `gh`, `glab`, `claude`, `codex`, `hermes`, `node` and Graphify present; `gh` authenticated | note |
 | Machine | guard policy self-test (80 cases) | FAIL |
 | Machine | factory docs map current (`--strict --allow kit/`); Mermaid blocks lint clean | FAIL |
 | Factory repo | at least 2 remotes (mirrored) | note |
 | Factory repo | clean working tree; upstream set and not behind | note |
-| Factory repo | user-level `/factory` symlinked | note |
-| Project | descriptor is reviewed. Backlog, skill, constitution and `AGENTS.md` exist | FAIL |
-| Project | `.factory/jobs/` ignored; `pf guard` wired; no legacy Python guard; `## Product Factory` section | FAIL |
+| Project | descriptor is reviewed. Backlog and `AGENTS.md` exist | FAIL |
+| Project | `.factory/jobs/` ignored; Product Factory section in `AGENTS.md` | FAIL |
 | Project | `AGENTS.md` has Setup, Dev server and Gates headings | note |
-| Project | Claude agent routes match the descriptor. Skill, protocol, constitution and dashboard match the kit | note |
-| Project | Shared skill and generated Codex and Antigravity agent definitions match the descriptor at the root and in installed modules | FAIL |
+| Project | Dashboard matches the kit; recognized legacy native IDE automation is reported | note |
+| Project | Activated Hermes coordinator, protocol, constitution and role prompts match the kit | FAIL |
 | Project | product docs map status at the inferred `docs/`, `doc/`, or `product/` root | note |
 | Project | base branch protected on GitHub | note |
 
