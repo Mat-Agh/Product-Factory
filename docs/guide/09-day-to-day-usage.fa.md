@@ -18,7 +18,7 @@ Factory. برای نصب کنونی Connect، ریشه `$HOME/Work/Connect` اس
 اگر کیت نصب نشده یا می‌خواهید آن را با ابزار `pf` منتشرشده به‌روز کنید:
 
 ```bash
-pf install project /path/to/product --install-graphify --configure-models
+pf install project /path/to/product --install-graphify
 pf doctor /path/to/product
 pf providers --root /path/to/product check
 ```
@@ -62,10 +62,8 @@ network در کل نمایه جست‌وجو کنید. بوم دیداری تع�
 
 | میزبان | شروع کار |
 |---|---|
-| Claude Code | `/factory <request>` |
-| Codex | `$product-factory <request>` |
-| Hermes یا Gemini CLI | از عامل بخواهید برای درخواست از مهارت پروژهٔ Product Factory استفاده کند؛ برای فرمان و متن دقیق Hermes، [راهنمای ۰۸](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) را ببینید |
-| Antigravity | از مهارت و نقش‌های نصب‌شدهٔ Factory استفاده کنید |
+| Claude Code، Codex، Cursor، Antigravity و Gemini CLI | از گردش کار و مدیریت وظایف خود محیط استفاده کنید. Factory مستندات پروژه را در اختیار محیط می‌گذارد. |
+| Hermes | از Hermes بخواهید درخواست را با هماهنگ‌کنندهٔ Product Factory اجرا کند. [راهنمای ۰۸](08-hermes-agent-integration.md#running-factory-jobs-from-hermes) |
 
 برای نخستین کار واقعی، درخواستی کوچک و آزمودنی بدهید، مثلاً:
 
@@ -88,16 +86,14 @@ network در کل نمایه جست‌وجو کنید. بوم دیداری تع�
 pf job status
 ```
 
-در Claude Code، `/factory status` خلاصهٔ بهره‌بردار را می‌دهد؛ در Codex از
-`$product-factory status` استفاده کنید. مرحله و شواهد ماندگار کار در
+برای کارهای Hermes، دستور `pf job status` خلاصهٔ وضعیت را نشان می‌دهد. مرحله و شواهد ماندگار کار در
 `.factory/jobs/<job-id>/` است و کد و اسناد ثبت‌شده در worktree و شاخهٔ جداگانه
 قرار دارند. پوشهٔ محلی کار در Git ثبت نمی‌شود. پیش از تصمیم، درخواست، یافته‌های
 بازبینی، QA و دروازه را در کارت بخوانید.
 
 اگر تصمیم محصول لازم است، در همان نشست عامل پاسخ بدهید. برای کار منتظر انسان
 یا PR باز، `/factory rework <job-id> <note>` را به کار ببرید. اگر نشست متوقف شد،
-پس از رفع مانع `/factory resume <job-id>` را اجرا کنید. در Codex از معادل
-`$product-factory` استفاده کنید. [خواندن یک کار](03-reading-a-job.md).
+پس از رفع مانع `/factory resume <job-id>` را اجرا کنید. [خواندن یک کار](03-reading-a-job.md).
 
 وقتی کارکنان مسیریابی‌شده تنظیم شده‌اند، هماهنگ‌کننده نقش تعیین‌شده را فقط
 پس از تأیید مصرف API قابل‌پرداخت، با `pf providers run` و `--allow-api`
@@ -109,8 +105,7 @@ pf job status
 در وضعیت `gate READY`، PR و درخواست، کد تغییرکرده، آزمون‌ها، اسناد، نتیجه‌های
 بازبینی، شواهد QA و ریسک‌ها را بررسی کنید. در `ESCALATE` پرسش را بخوانید و
 دربارهٔ بازکاری یا بستن کار تصمیم بگیرید. **ادغام PR پذیرفته‌شده با شماست.**
-پس از ادغام، `/factory clean` یا `$product-factory clean` را برای بستن کار
-محلی و پاک‌سازی worktree پایان‌یافته اجرا کنید. `/factory release` را وقتی
+پس از ادغام، از Hermes بخواهید شاخه و worktree جداگانهٔ کار پایان‌یافته را برای پاک‌سازی مشخص کند. `/factory release` را وقتی
 کارهای ادغام‌شده آمادهٔ پیشنهاد انتشارند اجرا کنید؛ انتشار نهایی گام انسانی
 است. [بازبینی PR](03-reading-a-job.md#reviewing-the-pr) و
 [فرمان‌ها](02-commands.md).

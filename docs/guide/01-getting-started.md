@@ -19,7 +19,7 @@ when building the binary or setting up the checkout-linked user profile.
 
 | Need | Why | Check |
 |---|---|---|
-| Claude Code or Codex with an available model | Runs the coordinator and installed roles | `claude auth status` or `codex login status` |
+| Hermes with an available model (Factory jobs) | Runs the coordinator and roles | `hermes --help` |
 | A GitHub (or GitLab) account | Hosts the factory repo and your product, and receives the PRs | — |
 | `git` 2.40+ | Branches and worktrees | `git --version` |
 | `gh` (GitHub CLI), or `glab` for GitLab | Opens PRs and reads issues | `gh --version` |
@@ -81,26 +81,11 @@ following its README. Playwright works too (`npx playwright install`).
 git clone git@github.com:Mat-Agh/product-factory.git "$HOME/Work/ProductFactory"
 cd "$HOME/Work/ProductFactory"
 cargo install --path cli     # builds pf and puts it in ~/.cargo/bin (about a minute the first time)
-pf --version                 # expect: pf 1.3.5 for the current v1 release
+pf --version
 pf install user
 ```
 
-You should see:
-
-```
-Linking Product Factory @ <commit> into /home/<you>/.claude
-  linked /factory skill and agents (they follow 'git pull' in /home/<you>/Work/ProductFactory)
-  imported docs/operator/USER.md into /home/<you>/.claude/CLAUDE.md
-  user-wide guard hook not enabled (pass --with-guard to apply it in every project)
-Done.
-```
-
-`pf` must stay on your `PATH` (`~/.cargo/bin`). The guard hook in every factory
-project calls it, and it blocks Bash on purpose when `pf` is missing.
-
-`/factory` and the ten role agents are now available in every Claude Code
-session on this machine. Your working preferences (`docs/operator/USER.md`) load into
-every session.
+`pf install user` imports your operator documentation into Claude Code. Keep `pf` on your PATH for project documentation, health checks and Hermes jobs.
 
 ## 4. Check the machine
 
@@ -129,23 +114,18 @@ Install the kit into it:
 pf install project ~/Work/hello-factory --install-graphify
 ```
 
-The installer adds all project entry points and appends a Product Factory
-section to `AGENTS.md`. It drafts `.factory/factory.yaml` from the stack and
-docs layout and adds the backlog and dashboard. It preserves each repository's
-documentation root and authority map. Independent checkouts are included by
-default. Use `--root-only` to limit it to the workspace root. `--install-graphify` provisions the pinned
-Graphify CLI using `uv` if needed. Installation prepares missing stack-pack
-documentation in each independent checkout and builds a local 3D code network
-at `.factory/graphify/view.html`. Existing docs remain intact; review reported
-numbering conflicts with `pf knowledge plan --modules`. If Hermes is installed
-and a project has model routes, installation trusts its shared project skill.
-Otherwise run `hermes skills trust` in each checkout you want Hermes to trust,
-then reopen the project. Antigravity uses the shared
-project skill and its installed Factory subagents.
+The installer adds repository instructions, the draft descriptor, backlog and
+dashboard. It preserves the documentation root, project rules and native IDE
+workflows. It includes independent checkouts by default and supports
+`--root-only`. `--install-graphify` provisions code indexing when needed.
+
+Open the product in Claude Code, Codex or Antigravity to use that host's
+workflow. Open it in Hermes for Factory orchestration. Hermes can prepare
+its local coordinator on first use, or use `--hermes` to prepare it now.
 
 ## Model routing
 
-On the first terminal install, Factory asks for a model route for each tier.
+On the first interactive Hermes-enabled install, Factory asks for a model route for each tier.
 Run `pf providers setup` to revisit the choices, and `pf providers check` to
 check the local prerequisites. In automation, pass `--build`, `--deep` and
 `--economy` with the tiers you want to set. Each accepts `native` or
@@ -199,26 +179,11 @@ The agents know nothing about your product beyond two files:
   the structure of [examples/AGENTS.example.md](examples/AGENTS.example.md) and
   replace the commands with your real ones. The factory works only as well as
   this file is written.
-- **`.factory/factory.yaml`**: where things are and what the policy is. Let
-  Claude draft it:
-
-```bash
-cd ~/Work/hello-factory && claude
-```
-```
-/factory init
-```
-
-In Codex, use `$product-factory init` in a new session. The coordinator verifies
-the descriptor against the repo, flags assumptions and lists gaps in
-`AGENTS.md`. Use `pf knowledge plan` to review the handbook and templates
-before importing them. Fix those items, then
-quit Claude and run:
-
-```bash
-pf doctor ~/Work/hello-factory
-git add -A && git commit -m "Install Product Factory" && git push
-```
+- **`.factory/factory.yaml`**: where things are and what the policy is.
+  Review the draft against the owning repositories' documentation, gates and
+  Git conventions. Open Hermes and ask it to run Factory init if you want its
+  setup checks. Review the changes, run `pf doctor` and commit the shared setup
+  through the repository's normal review flow.
 
 **Protect the base branch** so nothing can merge without you. On GitHub, open
 Settings → Branches → Add rule for `main`, and turn on "Require a pull request
@@ -227,7 +192,7 @@ hook is the only mechanical protection.
 
 ## 7. Run the first job
 
-Start small. In Claude Code inside the product repo:
+Start small. In Hermes inside the product repo:
 
 ```
 /factory Add a "Getting help" section to README.md that points to the issues page

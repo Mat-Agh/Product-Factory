@@ -21,7 +21,7 @@
 | ابزار Rust به نام `pf` نصب کیت، وضعیت کار، محافظ‌ها، نقشهٔ اسناد، گراف کد، داشبورد و ابزارهای جابه‌جایی را اداره می‌کند. | [قرارداد CLI](../components/COMP-015-pf-cli.md) |
 | یک کیت از مخزن مستقل، مخزن چندفناوری و فضای کار چندمخزنی پشتیبانی می‌کند. تنظیمات اختصاصی در توصیفگر محصول و `AGENTS.md` آن است. | [نصب‌کننده](../components/COMP-007-installer.md) · [راهنمای چندمخزنی](../guide/07-multi-repo-workspaces.md) |
 | تعریف ده نقش فقط در یک محل نگهداری می‌شود. هماهنگ‌کننده و پروتکل، گردش کار و قواعد مشترک را تعیین می‌کنند. | [نقش‌ها](../../kit/.claude/agents/) · [هماهنگ‌کننده](../../kit/.claude/skills/factory/SKILL.md) · [پروتکل](../../kit/.claude/skills/factory/protocol.md) |
-| Claude Code، Codex و Antigravity نقش‌های بومی می‌گیرند؛ Hermes و Gemini CLI از مهارت مشترک پروژه استفاده می‌کنند. قرارداد کارخانه در همهٔ میزبان‌ها یکسان می‌ماند. | [سازگارکننده‌ها](../adapters/README.md) · [یکپارچه‌سازی نشست](../components/COMP-016-session-integration.md) |
+| Hermes هماهنگ‌کننده و نقش‌های Factory را دریافت می‌کند. Claude Code، Codex، Antigravity و Gemini CLI گردش کار خود را با مستندات مشترک مخزن اجرا می‌کنند. | [سازگارکننده‌ها](../adapters/README.md) · [یکپارچه‌سازی نشست](../components/COMP-016-session-integration.md) |
 | ابزار امضاشدهٔ `v1` روی Connect نصب شده و بورد و شبکهٔ کد محلی فعال‌اند. اجرای کامل یک کار واقعی تا تحویل PR میزبانی‌شده هنوز تأیید نشده است. | [وضعیت فعلی](../status/CURRENT_STATE.md) · [وضعیت پیاده‌سازی](../status/IMPLEMENTATION_STATUS.md) |
 
 ## تصویر سامانه
@@ -29,7 +29,7 @@
 ```mermaid
 flowchart LR
   Request["درخواست · مسئله · فهرست کار"] --> Factory["کارخانهٔ محصول\nهماهنگ‌کننده · نقش‌ها · پروتکل"]
-  Hosts["Claude Code · Codex · Antigravity\nHermes · Gemini CLI"] --> Factory
+  Hosts["Hermes"] --> Factory
   Factory --> Job["کار ماندگار\njob.json · شواهد · worktree"]
   Factory --> Graph["Graphify\nگراف کد هر مخزن و کل فضا"]
   Job --> PR["درخواست ادغام بازبینی‌شده"]

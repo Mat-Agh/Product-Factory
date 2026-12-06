@@ -13,7 +13,7 @@ follows. When any other file disagrees with it, that file is a defect.
 
 | § | Rule family |
 |---|---|
-| 1 | Truth lives in the product repository. Nothing durable exists only in an account. Documentation lives under `docs/` as one connected tree |
+| 1 | Truth lives in the product repository. Nothing durable exists only in an account. Keep the owning project’s documentation root and navigation |
 | 2 | Modular roles, bounded scope & adaptive fallbacks; token-efficient lanes; triage first |
 | 3 | Context from files; local role memory; living symbol inventory; link map navigation; one writer per file; verdict first lines; untrusted input |
 | 4 | Evidence over confidence; non-blocking test scenario authoring; independent multi-lens review; bounded rework |
@@ -34,7 +34,7 @@ follows. When any other file disagrees with it, that file is a defect.
 | 5 | Guard hook ([COMP-004](COMP-004-guard-hook.md)); branch protection; gate escalation |
 | 6 | Guard hook (discard and `--no-verify` rules); protocol |
 | 7 | `/factory retro`; [EVOLUTION_LOG](../status/EVOLUTION_LOG.md) |
-| 8 | `pf audit`, `/factory adopt`, installer `*.pre-factory*` preservation, guard project branch policy ([COMP-017](COMP-017-adoption.md)) |
+| 8 | `pf audit`, `/factory adopt`, installer ownership checks and native entrypoints, guard project branch policy ([COMP-017](COMP-017-adoption.md)) |
 
 ## Change checklist
 

@@ -195,6 +195,9 @@ enum InstallCmd {
     /// Copy the kit into a product repo (or a multi-repo workspace root) for you to commit there
     Project {
         path: PathBuf,
+        /// Enable the Hermes coordinator when the checkout has no Hermes context yet
+        #[arg(long)]
+        hermes: bool,
         /// Provision the pinned Graphify CLI with uv if it is missing
         #[arg(long)]
         install_graphify: bool,
@@ -217,6 +220,9 @@ enum InstallCmd {
     /// Install into one module repo of a multi-repo workspace, so sessions opened there use the factory
     Module {
         path: PathBuf,
+        /// Enable the Hermes coordinator when the checkout has no Hermes context yet
+        #[arg(long)]
+        hermes: bool,
         /// Provision the pinned Graphify CLI with uv if it is missing
         #[arg(long)]
         install_graphify: bool,
@@ -226,7 +232,9 @@ enum InstallCmd {
         #[arg(long)]
         no_ai_attribution: bool,
     },
-    /// Link the kit into ~/.claude (or $CLAUDE_CONFIG_DIR) so it follows git pull
+    /// Activate the Factory coordinator and roles in a Hermes checkout
+    Hermes { path: PathBuf },
+    /// Import the operator documentation into Claude Code and retire old Factory links
     User {
         /// Also wire the guard hook into the user settings (every project on this machine)
         #[arg(long)]
@@ -377,6 +385,7 @@ fn run(cli: Cli) -> Result<i32, i32> {
                     install_graphify,
                     configure_models,
                     profile,
+                    hermes,
                 } => {
                     if install_graphify {
                         provision_graphify()?;
@@ -387,9 +396,12 @@ fn run(cli: Cli) -> Result<i32, i32> {
                         no_ai_attribution,
                         !root_only,
                         profile.as_deref(),
+                        hermes,
                     );
                     if result == 0
-                        && (configure_models || providers::first_interactive_setup(&path))
+                        && (configure_models
+                            || (runtime::hermes_project(&path)
+                                && providers::first_interactive_setup(&path)))
                     {
                         providers::main(
                             Some(path),
@@ -412,17 +424,39 @@ fn run(cli: Cli) -> Result<i32, i32> {
                     path,
                     workspace,
                     no_ai_attribution,
+                    hermes,
                     install_graphify,
                 } => {
                     if install_graphify {
                         provision_graphify()?;
                     }
-                    install::module(f, &path, &workspace, no_ai_attribution)
+                    install::module(f, &path, &workspace, no_ai_attribution, hermes)
+                }
+                InstallCmd::Hermes { path } => {
+                    let root = util::absolute(&path);
+                    if !root.join(".git").exists()
+                        || util::git_root(&root) != root
+                        || descriptor::find(&root).is_none()
+                    {
+                        util::warn(
+                            "Run pf install project first, then pass the owning Git checkout root.",
+                        );
+                        return Ok(1);
+                    }
+                    runtime::install_hermes(f, &root).map_or_else(
+                        |e| {
+                            util::warn(e);
+                            1
+                        },
+                        |()| {
+                            println!("Hermes Factory coordinator and roles installed.");
+                            0
+                        },
+                    )
                 }
                 InstallCmd::User { with_guard } => install::user(f, with_guard),
-                InstallCmd::All { path, with_guard } => {
-                    install::user(f, with_guard).max(install::project(f, &path, false, true, None))
-                }
+                InstallCmd::All { path, with_guard } => install::user(f, with_guard)
+                    .max(install::project(f, &path, false, true, None, false)),
             }
         }
         Cmd::Doctor { project } => {

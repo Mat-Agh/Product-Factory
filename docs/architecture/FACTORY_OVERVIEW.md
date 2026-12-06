@@ -10,17 +10,17 @@ flowchart TB
   subgraph Factory["Product Factory repo: portable and mirrored"]
     Constitution["CONSTITUTION.md: rules"]
     Operator["docs/operator/USER.md: who you are"]
-    Kit["kit/: skill, agents, guard, templates"]
+    Kit["kit/: documentation and Hermes role templates"]
   end
   subgraph Machine["Any machine, any account"]
-    UserCfg["~/.claude: links to the kit, imports USER.md"]
-    Runtime["Agent runtime: Claude Code, Codex, others"]
+    UserCfg["Optional operator documentation import"]
+    Runtime["Factory coordinator runtime: Hermes"]
   end
   subgraph Product["Each product repo: the source of truth"]
     Code["AGENTS.md, docs/ and code"]
     Descriptor[".factory/factory.yaml"]
     Backlog[".factory/backlog.md"]
-    KitCopy[".claude/: installed kit copy"]
+    KitCopy[".factory/hermes/: local role payload"]
     Jobs[".factory/jobs/: runtime state, gitignored"]
   end
   subgraph Host["Git host"]

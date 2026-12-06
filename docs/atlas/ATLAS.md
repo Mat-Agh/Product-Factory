@@ -24,7 +24,7 @@ evidence and remaining checks.
 | The `pf` Rust CLI installs the kit, manages job state, guard checks, documentation maps, code graphs, dashboard serving, and portability tools. | [CLI contract](../components/COMP-015-pf-cli.md) |
 | One kit supports standalone repositories, mixed-stack repositories, and workspaces of independent repositories. Product-specific settings live in the product descriptor and `AGENTS.md`. | [Installer](../components/COMP-007-installer.md) · [Workspace guide](../guide/07-multi-repo-workspaces.md) |
 | The ten role definitions have one source; the coordinator and protocol own the workflow and shared rules. | [Role files](../../kit/.claude/agents/) · [Coordinator](../../kit/.claude/skills/factory/SKILL.md) · [Protocol](../../kit/.claude/skills/factory/protocol.md) |
-| Claude Code, Codex and Antigravity receive native roles; Hermes and Gemini CLI use the shared project skill. The factory contract stays the same across hosts. | [Runtime adapters](../adapters/README.md) · [Session integration](../components/COMP-016-session-integration.md) |
+| Hermes receives the Factory coordinator and role prompts. Claude Code, Codex, Antigravity and Gemini CLI use their own workflows with shared repository documentation. | [Runtime adapters](../adapters/README.md) · [Session integration](../components/COMP-016-session-integration.md) |
 | The signed `v1` binary is installed on Connect. Its local board and code network are live. A complete real-product job through a hosted PR remains unverified. | [Current state](../status/CURRENT_STATE.md) · [Implementation status](../status/IMPLEMENTATION_STATUS.md) |
 
 ## The system in one picture
@@ -32,7 +32,7 @@ evidence and remaining checks.
 ```mermaid
 flowchart LR
   Request["Request · issue · backlog"] --> Factory["Product Factory\ncoordinator · roles · protocol"]
-  Hosts["Claude Code · Codex · Antigravity\nHermes · Gemini CLI"] --> Factory
+  Hosts["Hermes"] --> Factory
   Factory --> Job["Durable job\njob.json · artifacts · worktree"]
   Factory --> Graph["Graphify\nper-repo and workspace code graph"]
   Job --> PR["Reviewed PR"]

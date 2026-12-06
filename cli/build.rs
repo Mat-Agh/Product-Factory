@@ -37,7 +37,6 @@ fn main() -> io::Result<()> {
     let out = env::var_os("OUT_DIR").unwrap();
     let mut assets = Vec::new();
     for item in [
-        "kit/.agents/skills/product-factory",
         "kit/.claude/agents",
         "kit/.claude/rules",
         "kit/.claude/skills/factory/SKILL.md",

@@ -79,11 +79,12 @@ fn fixture() -> Repo {
         .unwrap()
         .to_str()
         .unwrap();
-    ok(
-        pf(&repo, &["--factory", factory, "install", "project", "."])
-            .output()
-            .unwrap(),
-    );
+    ok(pf(
+        &repo,
+        &["--factory", factory, "install", "project", ".", "--hermes"],
+    )
+    .output()
+    .unwrap());
     let path = repo.join(".factory/factory.yaml");
     let draft = fs::read_to_string(&path).unwrap();
     assert!(draft.contains("layout: single-repo"));
@@ -318,21 +319,18 @@ vcs:
         .unwrap()
         .to_str()
         .unwrap();
-    ok(
-        pf(&repo, &["--factory", factory, "install", "project", "."])
-            .output()
-            .unwrap(),
-    );
-    assert!(child.join(".codex/agents/factory-tech-lead.toml").is_file());
-    assert!(
-        child
-            .join(".agents/skills/product-factory/SKILL.md")
-            .is_file()
-    );
+    ok(pf(
+        &repo,
+        &["--factory", factory, "install", "project", ".", "--hermes"],
+    )
+    .output()
+    .unwrap());
+    assert!(!child.join(".codex/agents").exists());
+    assert!(!child.join(".agents/skills/product-factory").exists());
+    assert!(child.join(".factory/hermes/roles/tech-lead.md").is_file());
     let agents = fs::read_to_string(child.join("AGENTS.md")).unwrap();
     assert!(agents.starts_with("# Existing module rules\n"));
-    assert!(agents.contains("$product-factory"));
-    assert!(agents.contains("pf dashboard"));
+    assert!(agents.contains("native planning"));
     let child_graph = child.join(".factory/graphify/graph.json");
     if child_graph.is_file() {
         assert!(
@@ -600,7 +598,7 @@ fn committed_knowledge_capture_blocks_dependency_changes_until_documented() {
 fn jobs_claimed_with_the_old_kit_keep_their_evidence_contract() {
     let fixture = fixture();
     let repo = fixture.0.join("app");
-    let protocol = repo.join(".claude/skills/factory/protocol.md");
+    let protocol = repo.join(".factory/hermes/coordinator/protocol.md");
     let current = fs::read_to_string(&protocol).unwrap();
     fs::write(
         &protocol,
@@ -666,4 +664,75 @@ fn spike_captures_findings_in_the_plan_with_a_flat_docs_root() {
     .unwrap();
     ok(pf(&repo, &advance).output().unwrap());
     assert_eq!(job(&repo, &["show", id])["stage"], "gate");
+}
+
+#[test]
+fn in_place_jobs_preserve_dirty_checkouts_and_reserve_the_owning_repo() {
+    let fixture = fixture();
+    let repo = fixture.0.join("app");
+    let descriptor = repo.join(".factory/factory.yaml");
+    let text = fs::read_to_string(&descriptor)
+        .unwrap()
+        .replace("checkout: worktree", "checkout: in-place");
+    fs::write(descriptor, text).unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "Install fixture guidance"]);
+    let base = git(&repo, &["rev-parse", "main"]);
+    let first = job(
+        &repo,
+        &["claim", "edit", "--request", "Update the web guide"],
+    );
+    let id = first["id"].as_str().unwrap();
+    fs::write(
+        repo.join(".factory/jobs").join(id).join("triage.md"),
+        "# Triage: in-place\n",
+    )
+    .unwrap();
+    let prepare = [
+        "prepare", id, "--module", "web", "--type", "docs", "--tier", "trivial",
+    ];
+    let mut cli = vec!["job"];
+    cli.extend(prepare);
+    fs::write(repo.join("local-notes.txt"), "keep this").unwrap();
+    reject(&repo, &cli, "checkout must be clean");
+    assert_eq!(git(&repo, &["branch", "--show-current"]).trim(), "main");
+    assert_eq!(
+        fs::read_to_string(repo.join("local-notes.txt")).unwrap(),
+        "keep this"
+    );
+    fs::remove_file(repo.join("local-notes.txt")).unwrap();
+    let prepared = job(&repo, &prepare);
+    assert_eq!(prepared["worktree"].as_str(), repo.to_str());
+    assert_eq!(prepared["checkout"], "in-place");
+    assert_eq!(prepared["branch"], "docs/001-edit");
+    assert_eq!(git(&repo, &["rev-parse", "main"]), base);
+    assert!(!fixture.0.join("app-factory").exists());
+    let second = job(
+        &repo,
+        &["claim", "other", "--request", "Update service docs"],
+    );
+    let other = second["id"].as_str().unwrap();
+    fs::write(
+        repo.join(".factory/jobs").join(other).join("triage.md"),
+        "# Triage: second\n",
+    )
+    .unwrap();
+    reject(
+        &repo,
+        &[
+            "job", "prepare", other, "--module", "service", "--type", "docs", "--tier", "trivial",
+        ],
+        "checkout is reserved",
+    );
+    let paused = job(&repo, &["pause", id, "--reason", "Awaiting input"]);
+    assert_eq!(paused["stage"], "needs-human");
+    git(&repo, &["switch", "main"]);
+    let second = job(
+        &repo,
+        &[
+            "prepare", other, "--module", "service", "--type", "docs", "--tier", "trivial",
+        ],
+    );
+    assert_eq!(second["checkout"], "in-place");
+    reject(&repo, &["job", "resume", id], "checkout is reserved");
 }

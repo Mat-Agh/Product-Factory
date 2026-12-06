@@ -3,7 +3,7 @@
 **Status:** Active
 **Last updated:** 2026-10-19
 
-You own the product and the decisions. The factory is a crew of specialist
+The Factory delivery workflow on this page is for Hermes. Other IDEs use their native workflow with the shared project documentation. You own the product and the decisions. The factory is a crew of specialist
 agents that turn ideas into pull requests with evidence attached. **You merge,
 tag, release and publish. Those steps are always yours.**
 

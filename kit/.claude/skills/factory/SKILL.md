@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the Product Factory. Use when the user types /factory followed by a request, or by one of init, adopt, knowledge, idea, issue, next, status, resume, rework, release, retro, memory or clean. The session that runs it becomes the coordinator, which triages the work, spawns the role agents, and moves each job from idea to a reviewed, tested PR that a human merges.
+description: Coordinate Product Factory delivery in Hermes. Use when the user types /factory followed by a request, or by one of init, adopt, knowledge, idea, issue, next, status, resume, rework, release, retro, memory or clean. The session that runs it becomes the coordinator, which triages the work, spawns the role agents, and moves each job from idea to a reviewed, tested PR that a human merges.
 when_to_use: In any repository that has .factory/factory.yaml (or a parent workspace that does), use this whenever the user asks to build, add, change, fix, refactor, document, design, plan, spike, release or ship something, even when they do not type /factory. Do not use it for questions, explanations, code reading or status checks.
 ---
 
@@ -118,22 +118,14 @@ inspected without router dependencies. Use `pf providers run <id> <role>` to
 resolve the role. Add `--allow-api` only when the operator authorizes API usage
 for this job.
 
-In Claude Code, use the role name in the table. In Codex, spawn the installed
-custom agent named `factory-<role>` (for example `factory-tech-lead`). In
-Antigravity, use `invoke_subagent` with the matching `factory-<role>` agent
-and pass the worktree that Factory already prepared. In Hermes, use
-`delegate_task` for native roles when it is available. Give the child the
-absolute installed role file and have it read that role before acting. Wait
-for the child’s artifact before advancing. Use the same handoff below and include absolute paths to this skill's
-`protocol.md` and `CONSTITUTION.md`. Keep each spawned agent's handle. In
-Codex, resume the engineer by sending the rework message to that handle. If
-the runtime cannot resume it, spawn the same role with the existing worktree
-and complete review or QA evidence. If custom agents, the required tools, or the worktree and artifact write paths
-are unavailable, stop and report the blocked stage. Keep runtime sandbox and
-approval settings in force. In Gemini CLI and other compatible hosts, coordinate
-from this skill and dispatch independent roles through configured API routes.
-If a native role has no independent dispatcher in the host, use a separate role session and
-verify its artifact or park the stage.
+Use Hermes `delegate_task` for native roles when it is available. Give each
+worker the absolute role path in `.factory/hermes/roles/` from the owning
+checkout or workspace, plus the absolute `protocol.md` and `CONSTITUTION.md`
+paths beside this file. Wait for the worker's artifact before advancing.
+If a worker cannot resume, assign the same role the original job, checkout and
+round context in a new Hermes worker. If the required dispatcher, tools, or
+artifact paths are unavailable, park the job with the blocked stage. Keep the
+Hermes tool approval settings in force.
 
 The first line of every artifact is its verdict:
 
@@ -171,8 +163,8 @@ name. `.factory/jobs/` is gitignored runtime state. Worktrees always live
 
 The job branch is derived from `vcs.branch_template` with `{job-id}` replaced by the job id and
 `{kind}` by `vcs.branch_kinds.<type>` (for example `feature/004-org-name` or
-`fix/012-empty-password`). The default template is `factory/{job-id}`. Use exactly
-that name. The guard only lets the factory push branches of this shape. When
+`fix/012-empty-password`). New descriptor drafts use `{kind}/{job-id}`. Existing descriptors keep their
+branch naming. Use the branch returned by `pf job prepare`. When
 `vcs.commit_convention` is `conventional`, every commit subject is
 `<type>(<scope>)?: <lowercase summary>` (types: feat, fix, docs, test, refactor,
 perf, build, ci, chore, style, revert), short enough for the repo's hooks. The
@@ -194,7 +186,11 @@ repo's own git hooks and CI conventions always run, and nobody bypasses them.
 
 `stage` takes the lane's stage names plus `pr-open`, `needs-human`, `done` and
 `closed`. Rewrite the whole file on every change, so the dashboard always sees
-the current state. `worktree` is always an absolute path.
+the current state. `worktree` is always an absolute path. With
+`vcs.checkout: in-place` it is the existing owning checkout. Start with a clean
+base checkout and keep it on this job branch during delivery. Other jobs for
+the same checkout wait until it is released. Put build output in the build
+tool's own directories.
 
 ### Agent prompts
 
@@ -244,23 +240,18 @@ comes the stage instruction (for example `Build round 1.` or
    not move anything without the user's yes.
 6. **Workspace (`multi-repo`).** For each module, check that `pf install module
    <module path> --workspace .` has been run, which gives each module repo the
-   skill, agents, rule and guard so sessions opened inside a module also use
-   the factory. Then run `pf rules sync`, which writes one path-scoped
-   `.claude/rules/modules/<area>.md` per module from the descriptor. List
-   anything missing, and give the exact command.
-7. **Attribution.** If `AGENTS.md` or `CLAUDE.md` forbids naming AI tools in
-   commits or PRs, set `vcs.attribution: none` in the descriptor and re-run
-   `pf install project .` (and `pf install module` for each module). This
-   writes `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` into
-   `.claude/settings.json`. Agents and you then add no AI trailer or line.
+   repository guidance and the Hermes entrypoint. Run `pf rules sync` for
+   module documentation and Git routing in Claude Code.
+7. **Attribution.** Configure `vcs.attribution` to match product policy.
+   Factory commits and PRs follow it. Project setup can apply the Claude Code
+   attribution setting while preserving the host's other settings.
 8. **Knowledge.** Verify each module's detected `stack` and `docs_root` in
    the draft (`pf knowledge stacks` shows the `Mat-Agh/knowledge` folder mapping).
    Then run `/factory knowledge plan` and offer `/factory knowledge init` (or
    `pf knowledge sync --modules` on existing repos) so project-only docs and
    `Mat-Agh/knowledge` latest-release links are wired without copying generic handbooks.
-9. **Memory.** In Claude Code, run `/factory memory` once to review existing
-   auto memory. In Codex, review the repo's existing memory files during adoption.
-10. Check both installed kits with `pf doctor`. Check that the base
+9. **Memory.** Review any durable project facts from the previous host during adoption.
+10. Check the installation with `pf doctor`. Check that the base
    branch has protection on the remote (`gh api repos/{owner}/{repo}/branches/<base>/protection`
    on GitHub, or the protected-branch settings on GitLab), and if it does not,
    tell the user. Do not change protection yourself.
@@ -290,8 +281,8 @@ init or adoption before opening a worktree or running a delivery lane.
    Park the job with its actual reason if setup fails. For a runtime approval
    denial, report the exact command and worktree path for the operator. If the
    operator prepares the job from a terminal after resuming it, use the saved
-   stage rather than preparing it again. Shared-history
-   modules get separate worktrees of the same repository. Keep the changes
+   stage rather than preparing it again. Shared-history modules follow the owning
+   repository’s checkout policy. Keep the changes
    inside the owning module; shared files require a job for the root module.
 4. **Dispatch.** Use the role for the current stage and pass the saved
    handoff, stage and round. For a review, dispatch every pending lens in
@@ -397,19 +388,17 @@ operator approves.
      conventions, test policy, docs layout, other tools' config).
    - **configure the factory**: the factory adapts to it, through the descriptor
      (`vcs.branch_template` and `branch_kinds` to match branch patterns,
-     `vcs.commit_convention`, `vcs.attribution`, `risk.escalate_paths` for its
+     `vcs.checkout`, `vcs.commit_convention`, `vcs.attribution`, `risk.escalate_paths` for its
      risky paths, `docs.root`) or module rules. This is the default answer to
      any product process rule.
    - **align**: it conflicts with the constitution's authority or safety rules,
      for example it lets agents merge, deploy or push to protected branches,
      skip hooks, or keep secrets in git. Propose a minimal edit, with the exact
      diff and the reason.
-   - **synchronise**: the factory rule must appear in the product's other agent
-     surfaces. Propose a mirror of `.claude/rules/product-factory.md` in each
-     rule folder that follows a sync convention, with the same name and that
-     folder's format (for example `.mdc` with frontmatter for Cursor). Also
-     propose one short "Product Factory" line in `AGENTS.md` and `CLAUDE.md`,
-     pointing to it, plus an `.md` import where `CLAUDE.md` lacks one.
+   - **synchronise**: propose documentation updates in the product's native
+     instruction files. Share the project conventions through `AGENTS.md` and
+     the host's native lookup or import. Keep role and workflow orchestration
+     in the Hermes context.
    - **initialize**: project documentation scaffolds or external `Mat-Agh/knowledge`
      release links are missing or outdated (`pf knowledge plan`). Propose
      `/factory knowledge init` (for greenfield scaffolds) or `/factory knowledge sync`
@@ -498,19 +487,21 @@ subagents never load it.
 
 ## /factory clean
 
-For every job in `pr-open` whose PR is merged or closed (`gh pr view <url> --json state`),
-run `git worktree remove <worktree>` and then `git branch -D <branch>`
-only if the PR is merged. Check that the worktree path is under
-`<repo>/../<name>-factory/` and that the branch starts with `factory/` before removing
-anything. Set `stage` to `done` (merged) or `closed`. Never touch other
-branches or worktrees.
+Report merged and closed job branches for operator cleanup. Check the PR
+state, recorded owning repository and branch first. For an isolated job, verify
+its recorded worktree is a separate, clean, registered checkout before proposing
+`git worktree remove`. For an in-place job, leave the checkout directory and let
+the operator switch branches. Propose safe deletion of a merged job branch only
+after confirming it is no longer checked out. Preserve all job artifacts.
 
 ## Parallel jobs
 
-Each job has its own worktree, branch, `job.json`, ports and browser sessions,
-so several sessions can each run `/factory`. Respect `limits.max_parallel_jobs`
-by counting jobs in active stages before you claim one. Your session stays in
-the main checkout and orchestrates only the job it started or was handed.
+Each job has its own branch, `job.json`, ports and browser sessions. Separate
+worktrees can run in parallel. In-place jobs share one checkout per owning
+repository and run sequentially there. When work is paused or submitted, the
+operator may switch the clean checkout to its base before preparing the next
+job. Resume or rework only on the original job branch. Respect
+`limits.max_parallel_jobs` and coordinate only the job assigned to this session.
 
 ## Reporting
 
